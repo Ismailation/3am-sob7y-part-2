@@ -1,0 +1,20 @@
+﻿ASSET CREDITS
+=============
+
+3D models and floor/wall textures:
+  Poly Haven - https://polyhaven.com - CC0 (public domain)
+  Living room models: sofa_03, CoffeeTable_01, ArmChair_01, Television_01,
+    ClassicConsole_01, wooden_bookshelf_worn, potted_plant_01, wall_clock,
+    side_table_01, vintage_oil_lamp
+  Bedroom models: GothicBed_01, drawer_cabinet, metal_office_desk,
+    dining_chair_02, desk_lamp_arm_01, ornate_mirror_01, potted_plant_02,
+    vintage_grandfather_clock_01, ceramic_vase_01, side_table_tall_01
+  Textures: wood_floor, old_wooden_floor_02, white_plaster_rough_01,
+    blue_plaster_wall
+
+Player model:
+  Kenney "Blocky Characters" - https://kenney.nl/assets/blocky-characters - CC0
+  character-a.obj / character-a.mtl / texture-a.png
+
+All assets are CC0. No attribution is required, but it is included here
+as good practice.

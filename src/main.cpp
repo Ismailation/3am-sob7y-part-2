@@ -1,0 +1,332 @@
+#include <glad/glad.h>
+#include <GLFW/glfw3.h>
+
+#include <algorithm>
+#include <cmath>
+#include <filesystem>
+#include <iostream>
+#include <memory>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+#include <glm/glm.hpp>
+#include <glm/gtc/matrix_transform.hpp>
+
+#include "Camera.h"
+#include "Model.h"
+#include "Scene.h"
+#include "SceneRuntime.h"
+#include "Shader.h"
+#include "Texture.h"
+
+namespace fs = std::filesystem;
+
+namespace
+{
+struct InputState
+{
+    bool keys[GLFW_KEY_LAST + 1] = {};
+
+    double lastMouseX = 0.0;
+    double lastMouseY = 0.0;
+    float mouseDX = 0.0f;
+    float mouseDY = 0.0f;
+    bool firstMouse = true;
+};
+
+InputState g_input;
+int g_windowWidth = 1280;
+int g_windowHeight = 720;
+
+void framebufferSizeCallback(GLFWwindow*, int width, int height)
+{
+    g_windowWidth = width;
+    g_windowHeight = height;
+    glViewport(0, 0, width, height);
+}
+
+void keyCallback(GLFWwindow*, int key, int, int action, int)
+{
+    if (key < 0 || key > GLFW_KEY_LAST)
+        return;
+
+    if (action == GLFW_PRESS)
+        g_input.keys[key] = true;
+    else if (action == GLFW_RELEASE)
+        g_input.keys[key] = false;
+}
+
+void mouseCallback(GLFWwindow*, double x, double y)
+{
+    if (g_input.firstMouse)
+    {
+        g_input.lastMouseX = x;
+        g_input.lastMouseY = y;
+        g_input.firstMouse = false;
+        return;
+    }
+
+    g_input.mouseDX += static_cast<float>(x - g_input.lastMouseX);
+    g_input.mouseDY += static_cast<float>(g_input.lastMouseY - y);
+
+    g_input.lastMouseX = x;
+    g_input.lastMouseY = y;
+}
+
+void mouseCallback(GLFWwindow*, double x, double y)
+{
+    std::vector<fs::path> candidates;
+    std::error_code error;
+
+    candidates.push_back(fs::current_path(error) / "assets");
+    candidates.push_back(fs::current_path(error) / ".." / "assets");
+
+    if (executablePath != nullptr)
+    {
+        const fs::path executable = fs::absolute(executablePath, error);
+        if (!error)
+            candidates.push_back(executable.parent_path() / "assets");
+    }
+
+    for (const fs::path& candidate : candidates)
+    {
+        if (fs::exists(candidate / "shaders" / "model.vert") &&
+            fs::exists(candidate / "models"))
+        {
+            return fs::weakly_canonical(candidate);
+        }
+    }
+
+    throw std::runtime_error(
+        "Could not find the 'assets' folder. Run the program from the project root "
+        "or from the build folder (assets are copied there automatically).");
+}
+
+void updateWindowTitle(GLFWwindow* window, const Scene& scene)
+{
+    const std::string title =
+        "Project 2 - Part 1 | " + scene.name +
+        " | WASD move, Mouse look, Space/Ctrl up-down, Esc quit";
+    glfwSetWindowTitle(window, title.c_str());
+}
+
+void renderSceneFrame(Shader& shader,
+                      const Camera& camera,
+                      const SceneRuntime& scene,
+                      int width,
+                      int height,
+                      const glm::vec3& lightDirection,
+                      const glm::vec3& lightColor,
+                      const glm::vec3& ambientColor)
+{
+    glViewport(0, 0, width, height);
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+
+    shader.use();
+    shader.setMat4("uView", camera.view());
+    shader.setMat4("uProjection",
+                   camera.projection(static_cast<float>(width) /
+                                     static_cast<float>(height)));
+    shader.setVec3("uLightDirection", lightDirection);
+    shader.setVec3("uLightColor", lightColor);
+    shader.setVec3("uAmbientColor", ambientColor);
+
+    scene.draw(shader);
+    glFinish();
+}
+
+void processInput(GLFWwindow* window,
+                  float deltaTime,
+                  Camera& camera,
+                  const Scene& scene)
+{
+    if (g_input.keys[GLFW_KEY_ESCAPE])
+        glfwSetWindowShouldClose(window, GLFW_TRUE);
+
+    camera.addMouseDelta(g_input.mouseDX, g_input.mouseDY);
+
+    glm::vec3 movement(0.0f);
+    const glm::vec3 forward = camera.flatFront();
+    const glm::vec3 right = camera.right();
+
+    if (g_input.keys[GLFW_KEY_W]) movement += forward;
+    if (g_input.keys[GLFW_KEY_S]) movement -= forward;
+    if (g_input.keys[GLFW_KEY_D]) movement += right;
+    if (g_input.keys[GLFW_KEY_A]) movement -= right;
+    if (g_input.keys[GLFW_KEY_SPACE]) movement += glm::vec3(0.0f, 1.0f, 0.0f);
+    if (g_input.keys[GLFW_KEY_LEFT_CONTROL]) movement -= glm::vec3(0.0f, 1.0f, 0.0f);
+
+    if (glm::length(movement) > 0.0001f)
+    {
+        movement = glm::normalize(movement) * camera.moveSpeed * deltaTime;
+        camera.position += movement;
+    }
+
+    // Part 1 boundary check.  Part 2 will apply the same bounds to the
+    // player before moving the camera.
+    camera.clampToBounds(scene.boundsMin, scene.boundsMax);
+
+    g_input.mouseDX = 0.0f;
+    g_input.mouseDY = 0.0f;
+}
+} // namespace
+
+int main(int argc, char** argv)
+{
+    try
+    {
+        if (!glfwInit())
+            throw std::runtime_error("Failed to initialize GLFW.");
+
+        glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
+        glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
+        glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
+        glfwWindowHint(GLFW_SAMPLES, 4);
+
+#ifdef __APPLE__
+        glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GLFW_TRUE);
+#endif
+
+        GLFWwindow* window = glfwCreateWindow(1280, 720, "Project 2 - Part 1", nullptr, nullptr);
+        if (!window)
+        {
+            glfwTerminate();
+            throw std::runtime_error("Failed to create the GLFW window.");
+        }
+
+        glfwMakeContextCurrent(window);
+        glfwSwapInterval(1);
+
+        if (!gladLoadGLLoader(reinterpret_cast<GLADloadproc>(glfwGetProcAddress)))
+        {
+            glfwDestroyWindow(window);
+            glfwTerminate();
+            throw std::runtime_error("Failed to initialize GLAD.");
+        }
+
+        glfwSetFramebufferSizeCallback(window, framebufferSizeCallback);
+        glfwSetKeyCallback(window, keyCallback);
+        glfwSetCursorPosCallback(window, mouseCallback);
+        glfwSetWindowFocusCallback(window, focusCallback);
+        glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_DISABLED);
+
+        // Raw motion avoids the fake jumps caused by the cursor being
+        // recentred while it is hidden.
+        if (glfwRawMouseMotionSupported())
+            glfwSetInputMode(window, GLFW_RAW_MOUSE_MOTION, GLFW_TRUE);
+
+        glfwGetFramebufferSize(window, &g_windowWidth, &g_windowHeight);
+        glViewport(0, 0, g_windowWidth, g_windowHeight);
+
+        glEnable(GL_DEPTH_TEST);
+        glEnable(GL_MULTISAMPLE);
+        glEnable(GL_BLEND);
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+        glDisable(GL_CULL_FACE); // Poly Haven models are double-sided.
+        glClearColor(0.055f, 0.06f, 0.07f, 1.0f);
+
+        // Create the 1x1 helper textures up front so they don't get
+        // created in the middle of the first draw.
+        Texture::getWhite();
+        Texture::getFallback();
+
+        std::cout << "OpenGL:   " << glGetString(GL_VERSION) << "\n";
+        std::cout << "Renderer: " << glGetString(GL_RENDERER) << "\n";
+
+        const fs::path assetRoot = findAssetRoot(argc > 0 ? argv[0] : nullptr);
+        std::cout << "Assets:   " << assetRoot << "\n\n";
+
+        std::vector<Scene> sceneDefinitions = createScenes();
+        std::vector<std::unique_ptr<SceneRuntime>> scenes;
+        scenes.reserve(sceneDefinitions.size());
+
+        for (const Scene& definition : sceneDefinitions)
+        {
+            std::cout << "Loading " << definition.name << "...\n";
+            scenes.push_back(std::make_unique<SceneRuntime>(definition, assetRoot));
+        }
+
+        std::cout << "\nLoading player asset for Part 2...\n";
+        Model playerModel((assetRoot / PLAYER_MODEL_FILE).string());
+        std::cout << "Player model ready: " << PLAYER_MODEL_FILE
+                  << " (" << playerModel.meshCount() << " meshes)\n\n";
+
+        Shader shader((assetRoot / "shaders" / "model.vert").string(),
+                      (assetRoot / "shaders" / "model.frag").string());
+
+        Camera camera;
+
+        // Part 1 shows one room at a time.  Runtime scene switching is
+        // Part 2, so the room is chosen when the program starts.
+        // Usage: Project2.exe [--scene bedroom|living]
+        int activeScene = 0;
+
+        for (int i = 1; i < argc; ++i)
+        {
+            const std::string argument = argv[i];
+
+            if (argument == "--scene" && i + 1 < argc)
+            {
+                const std::string value = argv[++i];
+
+                if (value == "bedroom" || value == "2")
+                    activeScene = 1;
+                else if (value == "living" || value == "living_room" || value == "1")
+                    activeScene = 0;
+                else
+                    std::cerr << "Unknown scene '" << value << "', using the living room.\n";
+            }
+        }
+
+        const Scene& activeSceneDefinition = scenes[activeScene]->definition();
+        camera.reset(activeSceneDefinition.cameraStart,
+                     activeSceneDefinition.cameraYaw,
+                     activeSceneDefinition.cameraPitch);
+        updateWindowTitle(window, activeSceneDefinition);
+
+        // Part 1: one simple directional light + ambient.  Part 3 will
+        // replace this with directional + point + spot lights.
+        const glm::vec3 lightDirection = glm::normalize(glm::vec3(-0.35f, -1.0f, -0.25f));
+        const glm::vec3 lightColor = glm::vec3(1.0f, 0.93f, 0.82f) * 0.9f;
+        const glm::vec3 ambientColor = glm::vec3(0.34f, 0.35f, 0.38f);
+
+        float lastFrame = static_cast<float>(glfwGetTime());
+
+        while (!glfwWindowShouldClose(window))
+        {
+            const float now = static_cast<float>(glfwGetTime());
+            float deltaTime = now - lastFrame;
+            lastFrame = now;
+
+            // Clamp huge pauses (window drag, debugger) so movement stays sane.
+            deltaTime = std::min(deltaTime, 0.1f);
+
+            glfwPollEvents();
+            processInput(window, deltaTime, camera, activeSceneDefinition);
+
+            glfwGetFramebufferSize(window, &g_windowWidth, &g_windowHeight);
+            if (g_windowHeight == 0)
+            {
+                glfwSwapBuffers(window);
+                continue;
+            }
+
+            renderSceneFrame(shader, camera, *scenes[activeScene],
+                             g_windowWidth, g_windowHeight,
+                             lightDirection, lightColor, ambientColor);
+
+            glfwSwapBuffers(window);
+        }
+
+        glfwDestroyWindow(window);
+        glfwTerminate();
+        return 0;
+    }
+    catch (const std::exception& exception)
+    {
+        std::cerr << "Fatal error: " << exception.what() << "\n";
+        glfwTerminate();
+        return 1;
+    }
+}
