@@ -24,6 +24,7 @@ struct SceneObject
     std::string modelFile; // relative to assets/models/<scene folder>/
     Transform transform;
     int animType = 0;
+    float range = 2.0f;
 };
 
 struct Scene

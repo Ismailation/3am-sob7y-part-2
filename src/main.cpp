@@ -42,6 +42,7 @@ bool g_pointOn = true;
 bool g_spotOn = true;
 int g_spotColor = 0;
 float g_pointBrightness = 1.0f;
+bool g_ePressed = false; 
 
 void framebufferSizeCallback(GLFWwindow*, int width, int height)
 {
@@ -75,7 +76,11 @@ void keyCallback(GLFWwindow*, int key, int, int action, int)
             g_pointBrightness += 0.25f;
         if (key == GLFW_KEY_MINUS && g_pointBrightness > 0.0f)
             g_pointBrightness -= 0.25f;
-    }
+        if (key == GLFW_KEY_E)
+            g_ePressed = true;
+   
+     }   
+
 }
 
 void mouseCallback(GLFWwindow*, double x, double y)
@@ -342,6 +347,41 @@ int main(int argc, char** argv)
             processInput(window, deltaTime, camera, activeSceneDefinition);
 
             SceneRuntime& current = *scenes[activeScene];
+
+            if (g_ePressed)
+            {
+                g_ePressed = false;
+
+                if (current.animObject == -1)
+                {
+                    const Scene& def = current.definition();
+                    for (int i = 0; i < (int)def.objects.size(); i++)
+                    {
+                        const SceneObject& obj = def.objects[i];
+                        if (obj.animType == 0)
+                            continue;
+
+                        glm::vec3 toObj = obj.transform.position - camera.position;
+                        toObj.y = 0.0f;
+                        float dist = glm::length(toObj);
+                        if (dist > obj.range || dist < 0.01f)
+                            continue;
+
+                        float d = glm::dot(camera.flatFront(), glm::normalize(toObj));
+                        d = glm::clamp(d, -1.0f, 1.0f);
+                        float angle = glm::degrees(std::acos(d));
+
+                        if (angle < 30.0f)
+                        {
+                            std::cout << "Interacting with " << obj.name << "\n";
+                            current.animObject = i;
+                            current.animTime = 0.0f;
+                            break;
+                        }
+                    }
+                }
+            }
+
             if (current.animObject != -1)
             {
                 current.animTime += deltaTime;

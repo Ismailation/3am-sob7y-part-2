@@ -45,13 +45,13 @@ std::vector<Scene> createScenes()
          {{-1.10f, 0.00f, -1.55f}, {0.0f, 0.0f, 0.0f}, {1.0f, 1.0f, 1.0f}}},
 
         {"Armchair", "ArmChair_01/ArmChair_01_1k.gltf",
-         {{3.25f, 0.00f, -1.15f}, {0.0f, -25.0f, 0.0f}, {1.0f, 1.0f, 1.0f}}, 4},
+         {{3.25f, 0.00f, -1.15f}, {0.0f, -25.0f, 0.0f}, {1.0f, 1.0f, 1.0f}}, 4, 2.0f},
 
         {"TV Console", "ClassicConsole_01/ClassicConsole_01_1k.gltf",
          {{2.50f, 0.00f, 4.12f}, {0.0f, 180.0f, 0.0f}, {1.0f, 1.0f, 1.0f}}},
 
         {"Television", "Television_01/Television_01_1k.gltf",
-         {{2.50f, 0.95f, 4.12f}, {0.0f, 180.0f, 0.0f}, {1.0f, 1.0f, 1.0f}}, 3},
+         {{2.50f, 0.95f, 4.12f}, {0.0f, 180.0f, 0.0f}, {1.0f, 1.0f, 1.0f}}, 3, 2.5f},
 
         {"Bookshelf", "wooden_bookshelf_worn/wooden_bookshelf_worn_1k.gltf",
          {{-4.55f, 0.00f, -4.10f}, {0.0f, 0.0f, 0.0f}, {1.0f, 1.0f, 1.0f}}},
@@ -60,13 +60,13 @@ std::vector<Scene> createScenes()
          {{-5.15f, 0.00f, 3.35f}, {0.0f, 20.0f, 0.0f}, {1.0f, 1.0f, 1.0f}}},
 
         {"Wall Clock", "wall_clock/wall_clock_1k.gltf",
-         {{0.00f, 2.25f, -4.46f}, {0.0f, 0.0f, 0.0f}, {1.0f, 1.0f, 1.0f}}, 2},
+         {{0.00f, 2.25f, -4.46f}, {0.0f, 0.0f, 0.0f}, {1.0f, 1.0f, 1.0f}}, 2, 2.5f},
 
         {"Side Table", "side_table_01/side_table_01_1k.gltf",
          {{-4.15f, 0.00f, -2.50f}, {0.0f, 0.0f, 0.0f}, {1.0f, 1.0f, 1.0f}}},
 
         {"Oil Lamp", "vintage_oil_lamp/vintage_oil_lamp_1k.gltf",
-         {{-4.15f, 0.55f, -2.50f}, {0.0f, 0.0f, 0.0f}, {1.0f, 1.0f, 1.0f}}, 1},
+         {{-4.15f, 0.55f, -2.50f}, {0.0f, 0.0f, 0.0f}, {1.0f, 1.0f, 1.0f}}, 1, 2.0f},
     };
 
     scenes.push_back(std::move(livingRoom));
@@ -100,10 +100,10 @@ std::vector<Scene> createScenes()
          {{-3.45f, 0.00f, -3.25f}, {0.0f, 0.0f, 0.0f}, {1.0f, 1.0f, 1.0f}}},
 
         {"Dresser", "drawer_cabinet/drawer_cabinet_1k.gltf",
-         {{5.16f, 0.00f, -2.70f}, {0.0f, -90.0f, 0.0f}, {1.0f, 1.0f, 1.0f}}, 4},
+         {{5.16f, 0.00f, -2.70f}, {0.0f, -90.0f, 0.0f}, {1.0f, 1.0f, 1.0f}}, 4, 2.0f},
 
         {"Ceramic Vase", "ceramic_vase_01/ceramic_vase_01_1k.gltf",
-         {{5.16f, 1.88f, -2.70f}, {0.0f, 0.0f, 0.0f}, {1.0f, 1.0f, 1.0f}}, 1},
+         {{5.16f, 1.88f, -2.70f}, {0.0f, 0.0f, 0.0f}, {1.0f, 1.0f, 1.0f}}},
 
         {"Desk", "metal_office_desk/metal_office_desk_1k.gltf",
          {{4.85f, 0.00f, 1.35f}, {0.0f, -90.0f, 0.0f}, {1.0f, 1.0f, 1.0f}}},
@@ -112,16 +112,16 @@ std::vector<Scene> createScenes()
          {{3.75f, 0.00f, 1.35f}, {0.0f, 90.0f, 0.0f}, {1.0f, 1.0f, 1.0f}}},
 
         {"Desk Lamp", "desk_lamp_arm_01/desk_lamp_arm_01_1k.gltf",
-         {{4.90f, 0.88f, 0.85f}, {0.0f, 0.0f, 0.0f}, {1.0f, 1.0f, 1.0f}}, 3},
+         {{4.90f, 0.88f, 0.85f}, {0.0f, 0.0f, 0.0f}, {1.0f, 1.0f, 1.0f}}, 3, 2.0f},
 
         {"Wall Mirror", "ornate_mirror_01/ornate_mirror_01_1k.gltf",
-         {{1.30f, 1.80f, -3.96f}, {0.0f, 0.0f, 0.0f}, {1.0f, 1.0f, 1.0f}}},
+         {{1.30f, 1.80f, -3.96f}, {0.0f, 0.0f, 0.0f}, {1.0f, 1.0f, 1.0f}}, 1, 2.5f},
 
         {"Potted Plant", "potted_plant_02/potted_plant_02_1k.gltf",
          {{-4.75f, 0.097f, 3.00f}, {0.0f, 0.0f, 0.0f}, {1.0f, 1.0f, 1.0f}}},
 
         {"Grandfather Clock", "vintage_grandfather_clock_01/vintage_grandfather_clock_01_1k.gltf",
-         {{-5.15f, 0.116f, -1.60f}, {0.0f, 90.0f, 0.0f}, {1.0f, 1.0f, 1.0f}}, 2},
+         {{-5.15f, 0.116f, -1.60f}, {0.0f, 90.0f, 0.0f}, {1.0f, 1.0f, 1.0f}}, 2, 2.5f},
     };
 
     scenes.push_back(std::move(bedroom));
