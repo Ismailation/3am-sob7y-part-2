@@ -333,6 +333,10 @@ int main(int argc, char** argv)
         const glm::vec3 ambientColor = glm::vec3(0.12f, 0.12f, 0.14f);
 
         float lastFrame = static_cast<float>(glfwGetTime());
+        glm::vec3 savedPos(0.0f);
+        float savedYaw = 0.0f;
+        float savedPitch = 0.0f;
+        float targetYaw = 0.0f;
 
         while (!glfwWindowShouldClose(window))
         {
@@ -344,7 +348,17 @@ int main(int argc, char** argv)
             deltaTime = std::min(deltaTime, 0.1f);
 
             glfwPollEvents();
-            processInput(window, deltaTime, camera, activeSceneDefinition);
+            if (scenes[activeScene]->animObject == -1)
+            {
+                processInput(window, deltaTime, camera, activeSceneDefinition);
+            }
+            else
+            {
+                g_input.mouseDX = 0.0f;
+                g_input.mouseDY = 0.0f;
+                if (g_input.keys[GLFW_KEY_ESCAPE])
+                    glfwSetWindowShouldClose(window, GLFW_TRUE);
+            }
 
             SceneRuntime& current = *scenes[activeScene];
 
@@ -375,20 +389,46 @@ int main(int argc, char** argv)
                         {
                             std::cout << "Interacting with " << obj.name << "\n";
                             current.animObject = i;
-                            current.animTime = 0.0f;
+                            current.animTime = 0.0f; 
+                            savedPos = camera.position;
+                            savedYaw = camera.yaw;
+                            savedPitch = camera.pitch;
+
+                            targetYaw = obj.camYaw;
+                            while (targetYaw - savedYaw > 180.0f)
+                                targetYaw -= 360.0f;
+                            while (targetYaw - savedYaw < -180.0f)
+                                targetYaw += 360.0f;
                             break;
                         }
                     }
                 }
             }
 
-            if (current.animObject != -1)
+                        if (current.animObject != -1)
             {
-                current.animTime += deltaTime;
+            current.animTime += deltaTime;
+
+                const SceneObject& obj = current.definition().objects[current.animObject];
+                float t = current.animTime;
+                float k = 1.0f;
+                if (t < 0.5f)
+                    k = t / 0.5f;
+                else if (t > 1.5f)
+                    k = (2.0f - t) / 0.5f;
+                k = glm::clamp(k, 0.0f, 1.0f);
+
+                camera.position = glm::mix(savedPos, obj.camPos, k);
+                camera.yaw = glm::mix(savedYaw, targetYaw, k);
+                camera.pitch = glm::mix(savedPitch, obj.camPitch, k);
+
                 if (current.animTime > 2.0f)
                 {
                     current.animObject = -1;
                     current.animTime = 0.0f;
+                    camera.position = savedPos;
+                    camera.yaw = savedYaw;
+                    camera.pitch = savedPitch;
                 }
             }
 

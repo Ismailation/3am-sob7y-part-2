@@ -25,6 +25,9 @@ struct SceneObject
     Transform transform;
     int animType = 0;
     float range = 2.0f;
+    glm::vec3 camPos = glm::vec3(0.0f);
+    float camYaw = 0.0f;
+    float camPitch = 0.0f;
 };
 
 struct Scene
