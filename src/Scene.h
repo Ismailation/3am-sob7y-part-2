@@ -44,7 +44,13 @@ struct Scene
     float cameraPitch = -3.0f;
 
     std::vector<SceneObject> objects;
-};
+    
+    glm::vec3 pointLightPos = glm::vec3(0.0f, 2.5f, 0.0f);
+    glm::vec3 pointLightColor = glm::vec3(1.0f);
+    glm::vec3 spotLightPos = glm::vec3(0.0f, 2.8f, 0.0f);
+    glm::vec3 spotLightDir = glm::vec3(0.0f, -1.0f, 0.0f);
+    glm::vec3 spotLightColor = glm::vec3(1.0f);
+};  
 
 // Both scenes use the same "house" theme but different rooms and
 // completely different model sets.

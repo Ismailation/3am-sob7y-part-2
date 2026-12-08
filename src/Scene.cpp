@@ -31,6 +31,11 @@ std::vector<Scene> createScenes()
     livingRoom.cameraStart = glm::vec3(0.0f, 1.65f, 3.20f);
     livingRoom.cameraYaw = -90.0f;
     livingRoom.cameraPitch = -4.0f;
+    livingRoom.pointLightPos = glm::vec3(-4.15f, 0.9f, -2.5f);
+    livingRoom.pointLightColor = glm::vec3(2.0f, 1.4f, 0.8f);
+    livingRoom.spotLightPos = glm::vec3(-1.1f, 2.9f, -1.55f);
+    livingRoom.spotLightDir = glm::vec3(0.0f, -1.0f, 0.0f);
+    livingRoom.spotLightColor = glm::vec3(2.5f, 2.5f, 2.3f);
 
     livingRoom.objects = {
         {"Sofa", "sofa_03/sofa_03_1k.gltf",
@@ -81,6 +86,11 @@ std::vector<Scene> createScenes()
     bedroom.cameraStart = glm::vec3(0.0f, 1.65f, 3.00f);
     bedroom.cameraYaw = -90.0f;
     bedroom.cameraPitch = -3.0f;
+    bedroom.pointLightPos = glm::vec3(-3.45f, 1.3f, -3.25f);
+    bedroom.pointLightColor = glm::vec3(2.0f, 1.6f, 1.2f);
+    bedroom.spotLightPos = glm::vec3(4.75f, 1.4f, 0.9f);
+    bedroom.spotLightDir = glm::vec3(-0.3f, -1.0f, 0.2f);
+    bedroom.spotLightColor = glm::vec3(2.5f, 2.3f, 2.0f);
 
     bedroom.objects = {
         {"Gothic Bed", "GothicBed_01/GothicBed_01_1k.gltf",

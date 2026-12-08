@@ -131,7 +131,13 @@ void renderSceneFrame(Shader& shader,
     shader.setVec3("uLightDirection", lightDirection);
     shader.setVec3("uLightColor", lightColor);
     shader.setVec3("uAmbientColor", ambientColor);
-
+    shader.setVec3("uPointLightPos", scene.definition().pointLightPos);
+    shader.setVec3("uPointLightColor", scene.definition().pointLightColor);
+    shader.setVec3("uSpotLightPos", scene.definition().spotLightPos);
+    shader.setVec3("uSpotLightDir", scene.definition().spotLightDir);
+    shader.setVec3("uSpotLightColor", scene.definition().spotLightColor);
+    
+    
     scene.draw(shader);
     glFinish();
 }
@@ -288,8 +294,8 @@ int main(int argc, char** argv)
         // Part 1: one simple directional light + ambient.  Part 3 will
         // replace this with directional + point + spot lights.
         const glm::vec3 lightDirection = glm::normalize(glm::vec3(-0.35f, -1.0f, -0.25f));
-        const glm::vec3 lightColor = glm::vec3(1.0f, 0.93f, 0.82f) * 0.9f;
-        const glm::vec3 ambientColor = glm::vec3(0.34f, 0.35f, 0.38f);
+        const glm::vec3 lightColor = glm::vec3(1.0f, 0.93f, 0.82f) * 0.4f;
+        const glm::vec3 ambientColor = glm::vec3(0.12f, 0.12f, 0.14f);
 
         float lastFrame = static_cast<float>(glfwGetTime());
 
