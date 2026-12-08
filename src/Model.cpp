@@ -38,10 +38,10 @@ void Model::load(const std::string& path)
         throw std::runtime_error("Model has no meshes: " + path);
 }
 
-void Model::draw(Shader& shader, const glm::mat4& modelMatrix) const
+void Model::draw(Shader& shader, const glm::mat4& modelMatrix, const glm::vec3& tint) const
 {
     for (const Mesh& mesh : m_meshes)
-        mesh.draw(shader, modelMatrix);
+        mesh.draw(shader, modelMatrix, glm::vec2(1.0f), tint);
 }
 
 void Model::processNode(aiNode* node, const aiScene* scene)

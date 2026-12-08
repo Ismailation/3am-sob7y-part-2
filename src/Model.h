@@ -18,8 +18,8 @@ public:
     Model(Model&&) noexcept = default;
     Model& operator=(Model&&) noexcept = default;
 
-    void draw(Shader& shader, const glm::mat4& modelMatrix) const;
-
+    void draw(Shader& shader, const glm::mat4& modelMatrix, const glm::vec3& tint = glm::vec3(-1.0f)) const;
+    
     const std::string& path() const { return m_path; }
     std::size_t meshCount() const { return m_meshes.size(); }
 

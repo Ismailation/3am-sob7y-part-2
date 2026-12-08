@@ -23,7 +23,9 @@ public:
     void draw(Shader& shader) const;
 
     const Scene& definition() const { return m_scene; }
-
+        int animObject = -1;
+    float animTime = 0.0f;
+    
 private:
     Scene m_scene;
 

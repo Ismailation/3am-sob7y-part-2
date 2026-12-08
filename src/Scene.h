@@ -23,6 +23,7 @@ struct SceneObject
     std::string name;
     std::string modelFile; // relative to assets/models/<scene folder>/
     Transform transform;
+    int animType = 0;
 };
 
 struct Scene

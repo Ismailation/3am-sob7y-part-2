@@ -341,6 +341,17 @@ int main(int argc, char** argv)
             glfwPollEvents();
             processInput(window, deltaTime, camera, activeSceneDefinition);
 
+            SceneRuntime& current = *scenes[activeScene];
+            if (current.animObject != -1)
+            {
+                current.animTime += deltaTime;
+                if (current.animTime > 2.0f)
+                {
+                    current.animObject = -1;
+                    current.animTime = 0.0f;
+                }
+            }
+
             glfwGetFramebufferSize(window, &g_windowWidth, &g_windowHeight);
             if (g_windowHeight == 0)
             {
@@ -348,6 +359,8 @@ int main(int argc, char** argv)
                 continue;
             }
 
+
+           
             renderSceneFrame(shader, camera, *scenes[activeScene],
                              g_windowWidth, g_windowHeight,
                              lightDirection, lightColor, ambientColor);
