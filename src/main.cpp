@@ -100,7 +100,22 @@ void mouseCallback(GLFWwindow*, double x, double y)
     g_input.lastMouseY = y;
 }
 
-void mouseCallback(GLFWwindow*, double x, double y)
+void focusCallback(GLFWwindow*, int focused)
+{
+    if (focused)
+    {
+        g_input.firstMouse = true;
+        g_input.mouseDX = 0.0f;
+        g_input.mouseDY = 0.0f;
+    }
+    else
+    {
+        for (bool& key : g_input.keys)
+            key = false;
+    }
+}
+
+fs::path findAssetRoot(const char* executablePath)
 {
     std::vector<fs::path> candidates;
     std::error_code error;
