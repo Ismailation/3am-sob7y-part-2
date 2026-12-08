@@ -38,6 +38,10 @@ struct InputState
 InputState g_input;
 int g_windowWidth = 1280;
 int g_windowHeight = 720;
+bool g_pointOn = true;
+bool g_spotOn = true;
+int g_spotColor = 0;
+float g_pointBrightness = 1.0f;
 
 void framebufferSizeCallback(GLFWwindow*, int width, int height)
 {
@@ -55,6 +59,23 @@ void keyCallback(GLFWwindow*, int key, int, int action, int)
         g_input.keys[key] = true;
     else if (action == GLFW_RELEASE)
         g_input.keys[key] = false;
+    if (action == GLFW_PRESS)
+    {
+        if (key == GLFW_KEY_L)
+            g_pointOn = !g_pointOn;
+        if (key == GLFW_KEY_K)
+            g_spotOn = !g_spotOn;
+        if (key == GLFW_KEY_C)
+        {
+            g_spotColor++;
+            if (g_spotColor > 2)
+                g_spotColor = 0;
+        }
+        if (key == GLFW_KEY_EQUAL && g_pointBrightness < 3.0f)
+            g_pointBrightness += 0.25f;
+        if (key == GLFW_KEY_MINUS && g_pointBrightness > 0.0f)
+            g_pointBrightness -= 0.25f;
+    }
 }
 
 void mouseCallback(GLFWwindow*, double x, double y)
@@ -132,12 +153,21 @@ void renderSceneFrame(Shader& shader,
     shader.setVec3("uLightColor", lightColor);
     shader.setVec3("uAmbientColor", ambientColor);
     shader.setVec3("uPointLightPos", scene.definition().pointLightPos);
-    shader.setVec3("uPointLightColor", scene.definition().pointLightColor);
+    glm::vec3 pointColor = scene.definition().pointLightColor * g_pointBrightness;
+    if (!g_pointOn)
+        pointColor = glm::vec3(0.0f);
+    shader.setVec3("uPointLightColor", pointColor);
     shader.setVec3("uSpotLightPos", scene.definition().spotLightPos);
     shader.setVec3("uSpotLightDir", scene.definition().spotLightDir);
-    shader.setVec3("uSpotLightColor", scene.definition().spotLightColor);
-    
-    
+    glm::vec3 spotColor = scene.definition().spotLightColor;
+    if (g_spotColor == 1)
+        spotColor = glm::vec3(2.5f, 0.3f, 0.3f);
+    else if (g_spotColor == 2)
+        spotColor = glm::vec3(0.3f, 0.5f, 2.5f);
+    if (!g_spotOn)
+        spotColor = glm::vec3(0.0f);
+    shader.setVec3("uSpotLightColor", spotColor);
+
     scene.draw(shader);
     glFinish();
 }
