@@ -20,7 +20,10 @@ public:
     SceneRuntime(const SceneRuntime&) = delete;
     SceneRuntime& operator=(const SceneRuntime&) = delete;
 
-    void draw(Shader& shader) const;
+    void draw(Shader& shader,
+              bool hideCeiling = false,
+              bool hideFrontWall = false,
+              bool hideRightWall = false) const;
 
     const Scene& definition() const { return m_scene; }
 

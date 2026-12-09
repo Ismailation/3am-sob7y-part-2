@@ -19,10 +19,13 @@ void Camera::reset(const glm::vec3& startPosition, float startYaw, float startPi
 
 void Camera::addMouseDelta(float dx, float dy)
 {
-    yaw += dx * mouseSensitivity;
-    pitch += dy * mouseSensitivity;
+    addTurnDelta(dx * mouseSensitivity, dy * mouseSensitivity);
+}
 
-    pitch = std::clamp(pitch, -89.0f, 89.0f);
+void Camera::addTurnDelta(float dYaw, float dPitch)
+{
+    yaw += dYaw;
+    pitch = std::clamp(pitch + dPitch, -89.0f, 89.0f);
 }
 
 glm::vec3 Camera::front() const
@@ -52,9 +55,23 @@ glm::vec3 Camera::right() const
     return glm::normalize(glm::cross(front(), WORLD_UP));
 }
 
+glm::vec3 Camera::flatRight() const
+{
+    return glm::normalize(glm::cross(flatFront(), WORLD_UP));
+}
+
 glm::mat4 Camera::view() const
 {
     return glm::lookAt(position, position + front(), WORLD_UP);
+}
+
+glm::mat4 Camera::viewLookingAt(const glm::vec3& target) const
+{
+    glm::vec3 dir = target - position;
+    glm::vec3 up = (std::abs(dir.x) < 0.001f && std::abs(dir.z) < 0.001f)
+                       ? glm::vec3(0.0f, 0.0f, -1.0f)
+                       : WORLD_UP;
+    return glm::lookAt(position, target, up);
 }
 
 glm::mat4 Camera::projection(float aspectRatio) const

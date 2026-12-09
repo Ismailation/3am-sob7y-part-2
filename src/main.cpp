@@ -35,7 +35,27 @@ struct InputState
     bool firstMouse = true;
 };
 
+enum class ViewMode
+{
+    FirstPerson,
+    ThirdPerson,
+    Top,
+    Front,
+    Side
+};
+
+struct AppState
+{
+    int activeScene = 0;
+    bool sceneChanged = false;
+    bool viewChanged = false;
+    ViewMode viewMode = ViewMode::ThirdPerson;
+    ViewMode lastPerspective = ViewMode::ThirdPerson;
+    glm::vec3 playerPos = glm::vec3(0.0f);
+};
+
 InputState g_input;
+AppState g_app;
 int g_windowWidth = 1280;
 int g_windowHeight = 720;
 
@@ -52,9 +72,31 @@ void keyCallback(GLFWwindow*, int key, int, int action, int)
         return;
 
     if (action == GLFW_PRESS)
+    {
         g_input.keys[key] = true;
+
+        if (key == GLFW_KEY_1) { g_app.activeScene = 0; g_app.sceneChanged = true; }
+        else if (key == GLFW_KEY_2) { g_app.activeScene = 1; g_app.sceneChanged = true; }
+        else if (key == GLFW_KEY_TAB) { g_app.activeScene = 1 - g_app.activeScene; g_app.sceneChanged = true; }
+        else if (key == GLFW_KEY_T) { g_app.viewMode = ViewMode::Top; g_app.viewChanged = true; }
+        else if (key == GLFW_KEY_F) { g_app.viewMode = ViewMode::Front; g_app.viewChanged = true; }
+        else if (key == GLFW_KEY_R) { g_app.viewMode = ViewMode::Side; g_app.viewChanged = true; }
+        else if (key == GLFW_KEY_P)
+        {
+            if (g_app.viewMode == ViewMode::FirstPerson || g_app.viewMode == ViewMode::ThirdPerson)
+            {
+                g_app.lastPerspective = (g_app.viewMode == ViewMode::FirstPerson)
+                                            ? ViewMode::ThirdPerson
+                                            : ViewMode::FirstPerson;
+            }
+            g_app.viewMode = g_app.lastPerspective;
+            g_app.viewChanged = true;
+        }
+    }
     else if (action == GLFW_RELEASE)
+    {
         g_input.keys[key] = false;
+    }
 }
 
 void mouseCallback(GLFWwindow*, double x, double y)
@@ -74,7 +116,13 @@ void mouseCallback(GLFWwindow*, double x, double y)
     g_input.lastMouseY = y;
 }
 
-void mouseCallback(GLFWwindow*, double x, double y)
+void focusCallback(GLFWwindow*, int focused)
+{
+    if (focused)
+        g_input.firstMouse = true;
+}
+
+fs::path findAssetRoot(const char* executablePath)
 {
     std::vector<fs::path> candidates;
     std::error_code error;
@@ -103,17 +151,61 @@ void mouseCallback(GLFWwindow*, double x, double y)
         "or from the build folder (assets are copied there automatically).");
 }
 
+const char* viewModeName(ViewMode mode)
+{
+    switch (mode)
+    {
+    case ViewMode::FirstPerson: return "1st-Person";
+    case ViewMode::ThirdPerson: return "3rd-Person";
+    case ViewMode::Top:         return "Top";
+    case ViewMode::Front:       return "Front";
+    case ViewMode::Side:        return "Side";
+    }
+    return "Perspective";
+}
+
 void updateWindowTitle(GLFWwindow* window, const Scene& scene)
 {
     const std::string title =
-        "Project 2 - Part 1 | " + scene.name +
-        " | WASD move, Mouse look, Space/Ctrl up-down, Esc quit";
+        "Project 2 - Part 2 | " + scene.name + " [" + viewModeName(g_app.viewMode) + "]" +
+        " | WASD move, Arrows/Mouse look, T/F/R/P views, 1/2/Tab scene, Esc quit";
     glfwSetWindowTitle(window, title.c_str());
+}
+
+glm::mat4 computeViewMatrix(const Camera& camera, const Scene& scene, ViewMode mode)
+{
+    const glm::vec3 up(0.0f, 1.0f, 0.0f);
+    const glm::vec3 eye = g_app.playerPos + glm::vec3(0.0f, 1.50f, 0.0f);
+
+    if (mode == ViewMode::FirstPerson)
+        return glm::lookAt(eye, eye + camera.front(), up);
+
+    if (mode == ViewMode::ThirdPerson)
+    {
+        glm::vec3 camPos = eye - camera.front() * 2.2f + glm::vec3(0.0f, 0.25f, 0.0f);
+        camPos = glm::clamp(camPos, scene.boundsMin, scene.boundsMax);
+        return glm::lookAt(camPos, eye, up);
+    }
+
+    if (mode == ViewMode::Top)
+        return glm::lookAt(glm::vec3(0.0f, 11.5f, 0.0f), glm::vec3(0.0f), glm::vec3(0.0f, 0.0f, -1.0f));
+
+    if (mode == ViewMode::Front)
+    {
+        const float z = scene.floorSize.y * 0.5f + 10.5f;
+        return glm::lookAt(glm::vec3(0.0f, scene.wallHeight * 0.55f, z),
+                           glm::vec3(0.0f, scene.wallHeight * 0.45f, 0.0f), up);
+    }
+
+    const float x = scene.floorSize.x * 0.5f + 10.5f;
+    return glm::lookAt(glm::vec3(x, scene.wallHeight * 0.55f, 0.0f),
+                       glm::vec3(0.0f, scene.wallHeight * 0.45f, 0.0f), up);
 }
 
 void renderSceneFrame(Shader& shader,
                       const Camera& camera,
                       const SceneRuntime& scene,
+                      const Model& playerModel,
                       int width,
                       int height,
                       const glm::vec3& lightDirection,
@@ -124,7 +216,7 @@ void renderSceneFrame(Shader& shader,
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
     shader.use();
-    shader.setMat4("uView", camera.view());
+    shader.setMat4("uView", computeViewMatrix(camera, scene.definition(), g_app.viewMode));
     shader.setMat4("uProjection",
                    camera.projection(static_cast<float>(width) /
                                      static_cast<float>(height)));
@@ -132,7 +224,19 @@ void renderSceneFrame(Shader& shader,
     shader.setVec3("uLightColor", lightColor);
     shader.setVec3("uAmbientColor", ambientColor);
 
-    scene.draw(shader);
+    scene.draw(shader,
+               g_app.viewMode == ViewMode::Top,
+               g_app.viewMode == ViewMode::Front,
+               g_app.viewMode == ViewMode::Side);
+
+    if (g_app.viewMode != ViewMode::FirstPerson)
+    {
+        glm::mat4 playerMatrix = glm::translate(glm::mat4(1.0f), g_app.playerPos);
+        playerMatrix = glm::rotate(playerMatrix, glm::radians(90.0f - camera.yaw), glm::vec3(0.0f, 1.0f, 0.0f));
+        playerMatrix = glm::scale(playerMatrix, glm::vec3(0.62f));
+        playerModel.draw(shader, playerMatrix);
+    }
+
     glFinish();
 }
 
@@ -146,26 +250,29 @@ void processInput(GLFWwindow* window,
 
     camera.addMouseDelta(g_input.mouseDX, g_input.mouseDY);
 
+    float dYaw = 0.0f;
+    float dPitch = 0.0f;
+    if (g_input.keys[GLFW_KEY_LEFT])  dYaw -= camera.turnSpeed * deltaTime;
+    if (g_input.keys[GLFW_KEY_RIGHT]) dYaw += camera.turnSpeed * deltaTime;
+    if (g_input.keys[GLFW_KEY_UP])    dPitch += camera.turnSpeed * deltaTime;
+    if (g_input.keys[GLFW_KEY_DOWN])  dPitch -= camera.turnSpeed * deltaTime;
+    camera.addTurnDelta(dYaw, dPitch);
+
     glm::vec3 movement(0.0f);
     const glm::vec3 forward = camera.flatFront();
-    const glm::vec3 right = camera.right();
+    const glm::vec3 right = camera.flatRight();
 
     if (g_input.keys[GLFW_KEY_W]) movement += forward;
     if (g_input.keys[GLFW_KEY_S]) movement -= forward;
     if (g_input.keys[GLFW_KEY_D]) movement += right;
     if (g_input.keys[GLFW_KEY_A]) movement -= right;
-    if (g_input.keys[GLFW_KEY_SPACE]) movement += glm::vec3(0.0f, 1.0f, 0.0f);
-    if (g_input.keys[GLFW_KEY_LEFT_CONTROL]) movement -= glm::vec3(0.0f, 1.0f, 0.0f);
 
     if (glm::length(movement) > 0.0001f)
-    {
-        movement = glm::normalize(movement) * camera.moveSpeed * deltaTime;
-        camera.position += movement;
-    }
+        g_app.playerPos += glm::normalize(movement) * camera.moveSpeed * deltaTime;
 
-    // Part 1 boundary check.  Part 2 will apply the same bounds to the
-    // player before moving the camera.
-    camera.clampToBounds(scene.boundsMin, scene.boundsMax);
+    g_app.playerPos.x = std::clamp(g_app.playerPos.x, scene.boundsMin.x, scene.boundsMax.x);
+    g_app.playerPos.y = 0.0f;
+    g_app.playerPos.z = std::clamp(g_app.playerPos.z, scene.boundsMin.z, scene.boundsMax.z);
 
     g_input.mouseDX = 0.0f;
     g_input.mouseDY = 0.0f;
@@ -257,11 +364,7 @@ int main(int argc, char** argv)
 
         Camera camera;
 
-        // Part 1 shows one room at a time.  Runtime scene switching is
-        // Part 2, so the room is chosen when the program starts.
         // Usage: Project2.exe [--scene bedroom|living]
-        int activeScene = 0;
-
         for (int i = 1; i < argc; ++i)
         {
             const std::string argument = argv[i];
@@ -271,19 +374,22 @@ int main(int argc, char** argv)
                 const std::string value = argv[++i];
 
                 if (value == "bedroom" || value == "2")
-                    activeScene = 1;
+                    g_app.activeScene = 1;
                 else if (value == "living" || value == "living_room" || value == "1")
-                    activeScene = 0;
+                    g_app.activeScene = 0;
                 else
                     std::cerr << "Unknown scene '" << value << "', using the living room.\n";
             }
         }
 
-        const Scene& activeSceneDefinition = scenes[activeScene]->definition();
-        camera.reset(activeSceneDefinition.cameraStart,
-                     activeSceneDefinition.cameraYaw,
-                     activeSceneDefinition.cameraPitch);
-        updateWindowTitle(window, activeSceneDefinition);
+        auto resetPlayerForScene = [&](const Scene& scene)
+        {
+            g_app.playerPos = glm::vec3(scene.cameraStart.x, 0.0f, scene.cameraStart.z);
+            camera.reset(scene.cameraStart, scene.cameraYaw, scene.cameraPitch);
+            updateWindowTitle(window, scene);
+        };
+
+        resetPlayerForScene(scenes[g_app.activeScene]->definition());
 
         // Part 1: one simple directional light + ambient.  Part 3 will
         // replace this with directional + point + spot lights.
@@ -303,7 +409,19 @@ int main(int argc, char** argv)
             deltaTime = std::min(deltaTime, 0.1f);
 
             glfwPollEvents();
-            processInput(window, deltaTime, camera, activeSceneDefinition);
+            if (g_app.sceneChanged)
+            {
+                g_app.sceneChanged = false;
+                resetPlayerForScene(scenes[g_app.activeScene]->definition());
+            }
+
+            const Scene& currentScene = scenes[g_app.activeScene]->definition();
+            processInput(window, deltaTime, camera, currentScene);
+            if (g_app.viewChanged)
+            {
+                g_app.viewChanged = false;
+                updateWindowTitle(window, currentScene);
+            }
 
             glfwGetFramebufferSize(window, &g_windowWidth, &g_windowHeight);
             if (g_windowHeight == 0)
@@ -312,7 +430,7 @@ int main(int argc, char** argv)
                 continue;
             }
 
-            renderSceneFrame(shader, camera, *scenes[activeScene],
+            renderSceneFrame(shader, camera, *scenes[g_app.activeScene], playerModel,
                              g_windowWidth, g_windowHeight,
                              lightDirection, lightColor, ambientColor);
 
