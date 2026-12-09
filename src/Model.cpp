@@ -217,11 +217,20 @@ Mesh Model::processMesh(aiMesh* mesh, const aiScene* scene, const glm::mat4& nod
         const bool isGlass = (nameLower.find("glass") != std::string::npos);
         const bool texHasAlpha = diffuse && diffuse->hasAlpha();
 
-        if (hasEmissive && gltfAlphaMode == "BLEND")
+        if (nameLower.find("flame") != std::string::npos || (hasEmissive && gltfAlphaMode == "BLEND"))
         {
             materialMode = MaterialMode::EmissiveFlame;
             alphaCutoff = 0.02f;
-            useLumaAlpha = !texHasAlpha && !opacity;
+            useLumaAlpha = diffuse && !texHasAlpha && !opacity;
+            if (!diffuse)
+            {
+                aiColor4D emissiveColor;
+                if (aiGetMaterialColor(material, AI_MATKEY_COLOR_EMISSIVE, &emissiveColor) == AI_SUCCESS &&
+                    (emissiveColor.r > 0.01f || emissiveColor.g > 0.01f || emissiveColor.b > 0.01f))
+                {
+                    tint = glm::vec3(emissiveColor.r, emissiveColor.g, emissiveColor.b);
+                }
+            }
         }
         else if (isGlass || (gltfAlphaMode == "BLEND" && !diffuse && opacityValue < 0.99f))
         {
@@ -269,12 +278,11 @@ std::shared_ptr<Texture> Model::loadMaterialTexture(aiMaterial* material,
     if (pathString.empty())
         return nullptr;
 
-    // Embedded texture (FBX/GLB).  Compressed data has mHeight == 0 and
-    // mWidth holds the byte count.
-    if (pathString[0] == '*')
+    // Embedded texture (GLB/FBX).  Check GetEmbeddedTexture directly so
+    // both "*0"-style indices and named GLB textures resolve cleanly.
+    if (const aiTexture* embedded = scene->GetEmbeddedTexture(pathString.c_str()))
     {
-        const aiTexture* embedded = scene->GetEmbeddedTexture(pathString.c_str());
-        if (!embedded || !embedded->pcData)
+        if (!embedded->pcData)
             return nullptr;
 
         if (embedded->mHeight == 0)

@@ -33,7 +33,7 @@ std::vector<Scene> createScenes()
     livingRoom.cameraPitch = -4.0f;
     livingRoom.pointLightPos = glm::vec3(-4.15f, 0.9f, -2.5f);
     livingRoom.pointLightColor = glm::vec3(2.0f, 1.4f, 0.8f);
-    livingRoom.spotLightPos = glm::vec3(-1.1f, 2.9f, -1.55f);
+    livingRoom.spotLightPos = glm::vec3(-1.1f, 2.10f, -1.55f);
     livingRoom.spotLightDir = glm::vec3(0.0f, -1.0f, 0.0f);
     livingRoom.spotLightColor = glm::vec3(2.5f, 2.5f, 2.3f);
 
@@ -67,6 +67,9 @@ std::vector<Scene> createScenes()
 
         {"Oil Lamp", "vintage_oil_lamp/vintage_oil_lamp_1k.gltf",
          {{-4.15f, 0.55f, -2.50f}, {0.0f, 0.0f, 0.0f}, {1.0f, 1.0f, 1.0f}}, 1, 2.0f, {-2.8f, 1.3f, -1.6f}, -146.0f, -19.0f},
+
+        {"Chandelier", "Chandelier/Chandelier.glb",
+         {{-1.10f, 2.17f, -1.55f}, {0.0f, 0.0f, 0.0f}, {0.125f, 0.125f, 0.125f}}},
     };
 
     scenes.push_back(std::move(livingRoom));
@@ -86,7 +89,7 @@ std::vector<Scene> createScenes()
     bedroom.cameraStart = glm::vec3(0.0f, 1.65f, 3.00f);
     bedroom.cameraYaw = -90.0f;
     bedroom.cameraPitch = -3.0f;
-    bedroom.pointLightPos = glm::vec3(-3.45f, 1.3f, -3.25f);
+    bedroom.pointLightPos = glm::vec3(-3.45f, 1.05f, -3.25f);
     bedroom.pointLightColor = glm::vec3(2.0f, 1.6f, 1.2f);
     bedroom.spotLightPos = glm::vec3(4.75f, 1.4f, 0.9f);
     bedroom.spotLightDir = glm::vec3(-0.3f, -1.0f, 0.2f);
@@ -118,10 +121,13 @@ std::vector<Scene> createScenes()
          {{1.30f, 1.80f, -3.96f}, {0.0f, 0.0f, 0.0f}, {1.0f, 1.0f, 1.0f}}, 1, 2.5f, {1.3f, 1.7f, -1.8f}, -90.0f, 2.0f},
 
         {"Potted Plant", "potted_plant_02/potted_plant_02_1k.gltf",
-         {{-4.75f, 0.097f, 3.00f}, {0.0f, 0.0f, 0.0f}, {1.0f, 1.0f, 1.0f}}},
+         {{-4.75f, 0.00f, 3.00f}, {0.0f, 0.0f, 0.0f}, {1.0f, 1.0f, 1.0f}}},
 
         {"Grandfather Clock", "vintage_grandfather_clock_01/vintage_grandfather_clock_01_1k.gltf",
-         {{-5.15f, 0.116f, -1.60f}, {0.0f, 90.0f, 0.0f}, {1.0f, 1.0f, 1.0f}}, 2, 2.5f, {-3.0f, 1.5f, -1.6f}, 180.0f, -10.0f},
+         {{-5.15f, 0.00f, -1.60f}, {0.0f, 90.0f, 0.0f}, {1.0f, 1.0f, 1.0f}}, 2, 2.5f, {-3.0f, 1.5f, -1.6f}, 180.0f, -10.0f},
+
+        {"Bedside Lantern", "lantern/lantern.glb",
+         {{-3.45f, 0.76f, -3.25f}, {0.0f, 0.0f, 0.0f}, {0.65f, 0.65f, 0.65f}}},
     };
 
     scenes.push_back(std::move(bedroom));
