@@ -16,6 +16,7 @@ public:
 
     void bind(int unit = 0) const;
     GLuint id() const { return m_id; }
+    bool hasAlpha() const { return m_hasAlpha; }
 
     // Textures are cached by path, so the same image is uploaded once.
     static std::shared_ptr<Texture> getOrLoad(const std::string& path, bool srgb = true);
@@ -32,6 +33,7 @@ private:
     void release();
 
     GLuint m_id = 0;
+    bool m_hasAlpha = false;
     std::string m_path;
 
     static std::unordered_map<std::string, std::shared_ptr<Texture>> s_cache;

@@ -11,6 +11,9 @@ uniform bool uHasOpacityMap;
 uniform vec3  uTint;
 uniform float uOpacity;
 uniform vec2  uUVScale;
+uniform int   uMaterialMode; // 0=Opaque, 1=Cutout, 2=Glass, 3=EmissiveFlame
+uniform float uAlphaCutoff;
+uniform bool  uUseLumaAlpha;
 
 // Part 1 uses one simple directional light + ambient.  Part 3 will
 // extend this shader with the required point/spot lights.
@@ -37,10 +40,49 @@ void main()
         alpha *= texture(uOpacityMap, uv).r;
 
     alpha *= uOpacity;
-    if (alpha < 0.25)
-        discard;
-
     vec3 albedo = baseColor.rgb * uTint;
+    float maxCh = max(baseColor.r, max(baseColor.g, baseColor.b));
+
+    if (uMaterialMode == 1)
+    {
+        if (uUseLumaAlpha)
+        {
+            if (maxCh < 0.008)
+                discard;
+        }
+        else if (alpha < uAlphaCutoff)
+        {
+            discard;
+        }
+    }
+    else if (uMaterialMode == 3)
+    {
+        if (uUseLumaAlpha)
+            alpha = clamp(sqrt(max(maxCh, 0.0)) * 1.4, 0.0, 1.0) * uOpacity;
+        if (alpha < uAlphaCutoff)
+            discard;
+
+        vec3 flameLit = max(albedo * 1.6, vec3(0.0));
+        FragColor = vec4(pow(flameLit, vec3(1.0 / 2.2)), alpha);
+        return;
+    }
+    else if (uMaterialMode == 2)
+    {
+        if (uUseLumaAlpha)
+        {
+            float opaquePart = smoothstep(0.05, 0.15, maxCh);
+            vec3 glassTint = vec3(0.75, 0.85, 0.90) * uTint;
+            albedo = mix(glassTint, albedo, opaquePart);
+            alpha = mix(0.18, 0.95, opaquePart) * uOpacity;
+        }
+        if (alpha < uAlphaCutoff)
+            discard;
+    }
+    else
+    {
+        if (alpha < uAlphaCutoff)
+            discard;
+    }
 
     vec3 normal = normalize(vNormal);
     if (!gl_FrontFacing)

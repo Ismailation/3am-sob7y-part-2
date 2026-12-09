@@ -57,6 +57,7 @@ std::shared_ptr<Texture> Texture::fromMemory(const unsigned char* data, int leng
     }
 
     auto texture = std::shared_ptr<Texture>(new Texture());
+    texture->m_hasAlpha = (channels == 4);
     texture->upload(pixels, width, height, srgb);
     stbi_image_free(pixels);
     return texture;
@@ -68,6 +69,7 @@ std::shared_ptr<Texture> Texture::fromPixels(const unsigned char* pixels, int wi
         return getFallback();
 
     auto texture = std::shared_ptr<Texture>(new Texture());
+    texture->m_hasAlpha = true;
     texture->upload(pixels, width, height, srgb);
     return texture;
 }
@@ -116,6 +118,7 @@ bool Texture::loadFromFile(const std::string& path, bool srgb)
         return false;
     }
 
+    m_hasAlpha = (channels == 4);
     upload(pixels, width, height, srgb);
     stbi_image_free(pixels);
 

@@ -16,6 +16,14 @@ struct Vertex
     glm::vec2 texCoord;
 };
 
+enum class MaterialMode : int
+{
+    Opaque = 0,
+    Cutout = 1,
+    Glass = 2,
+    EmissiveFlame = 3
+};
+
 class Mesh
 {
 public:
@@ -25,7 +33,10 @@ public:
          std::shared_ptr<Texture> diffuse,
          std::shared_ptr<Texture> opacity = nullptr,
          const glm::vec3& tint = glm::vec3(1.0f),
-         float opacityValue = 1.0f);
+         float opacityValue = 1.0f,
+         MaterialMode mode = MaterialMode::Opaque,
+         float alphaCutoff = 0.25f,
+         bool useLumaAlpha = false);
 
     ~Mesh();
 
@@ -41,6 +52,7 @@ public:
               const glm::vec3& tintOverride = glm::vec3(-1.0f)) const;
 
     bool empty() const { return m_vao == 0; }
+    MaterialMode materialMode() const { return m_mode; }
 
 private:
     void release();
@@ -54,4 +66,7 @@ private:
     std::shared_ptr<Texture> m_opacityTexture;
     glm::vec3 m_tint = glm::vec3(1.0f);
     float m_opacity = 1.0f;
+    MaterialMode m_mode = MaterialMode::Opaque;
+    float m_alphaCutoff = 0.25f;
+    bool m_useLumaAlpha = false;
 };

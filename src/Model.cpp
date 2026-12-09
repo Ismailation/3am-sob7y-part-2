@@ -1,10 +1,13 @@
 #include "Model.h"
 
+#include <algorithm>
+#include <cctype>
 #include <filesystem>
 #include <iostream>
 #include <stdexcept>
 #include <utility>
 
+#include <assimp/GltfMaterial.h>
 #include <assimp/Importer.hpp>
 #include <assimp/material.h>
 #include <assimp/postprocess.h>
@@ -21,6 +24,13 @@ glm::mat4 aiToGlm(const aiMatrix4x4& m)
         m.a2, m.b2, m.c2, m.d2,
         m.a3, m.b3, m.c3, m.d3,
         m.a4, m.b4, m.c4, m.d4);
+}
+
+std::string toLower(std::string s)
+{
+    for (char& ch : s)
+        ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+    return s;
 }
 } // namespace
 
@@ -52,8 +62,31 @@ void Model::load(const std::string& path)
 
 void Model::draw(Shader& shader, const glm::mat4& modelMatrix, const glm::vec3& tint) const
 {
+    bool hasTransparent = false;
     for (const Mesh& mesh : m_meshes)
-        mesh.draw(shader, modelMatrix, glm::vec2(1.0f), tint);
+    {
+        const MaterialMode mode = mesh.materialMode();
+        if (mode == MaterialMode::Opaque || mode == MaterialMode::Cutout)
+            mesh.draw(shader, modelMatrix, glm::vec2(1.0f), tint);
+        else
+            hasTransparent = true;
+    }
+
+    if (!hasTransparent)
+        return;
+
+    glDepthMask(GL_FALSE);
+    for (const Mesh& mesh : m_meshes)
+    {
+        if (mesh.materialMode() == MaterialMode::EmissiveFlame)
+            mesh.draw(shader, modelMatrix, glm::vec2(1.0f), tint);
+    }
+    for (const Mesh& mesh : m_meshes)
+    {
+        if (mesh.materialMode() == MaterialMode::Glass)
+            mesh.draw(shader, modelMatrix, glm::vec2(1.0f), tint);
+    }
+    glDepthMask(GL_TRUE);
 }
 
 void Model::processNode(aiNode* node, const aiScene* scene, const glm::mat4& parentTransform)
@@ -131,6 +164,9 @@ Mesh Model::processMesh(aiMesh* mesh, const aiScene* scene, const glm::mat4& nod
     std::shared_ptr<Texture> opacity;
     glm::vec3 tint(1.0f);
     float opacityValue = 1.0f;
+    MaterialMode materialMode = MaterialMode::Opaque;
+    float alphaCutoff = 0.25f;
+    bool useLumaAlpha = false;
 
     if (mesh->mMaterialIndex < scene->mNumMaterials)
     {
@@ -163,6 +199,47 @@ Mesh Model::processMesh(aiMesh* mesh, const aiScene* scene, const glm::mat4& nod
                 opacityValue *= materialOpacity;
         }
 
+        aiString matNameAi;
+        std::string nameLower;
+        if (material->Get(AI_MATKEY_NAME, matNameAi) == AI_SUCCESS)
+            nameLower = toLower(matNameAi.C_Str());
+
+        aiString alphaModeAi;
+        std::string gltfAlphaMode;
+        if (material->Get(AI_MATKEY_GLTF_ALPHAMODE, alphaModeAi) == AI_SUCCESS)
+            gltfAlphaMode = alphaModeAi.C_Str();
+
+        float gltfCutoff = 0.5f;
+        material->Get(AI_MATKEY_GLTF_ALPHACUTOFF, gltfCutoff);
+
+        const bool hasEmissive = (material->GetTextureCount(aiTextureType_EMISSIVE) > 0) ||
+                                 (nameLower.find("flame") != std::string::npos);
+        const bool isGlass = (nameLower.find("glass") != std::string::npos);
+        const bool texHasAlpha = diffuse && diffuse->hasAlpha();
+
+        if (hasEmissive && gltfAlphaMode == "BLEND")
+        {
+            materialMode = MaterialMode::EmissiveFlame;
+            alphaCutoff = 0.02f;
+            useLumaAlpha = !texHasAlpha && !opacity;
+        }
+        else if (isGlass || (gltfAlphaMode == "BLEND" && !diffuse && opacityValue < 0.99f))
+        {
+            materialMode = MaterialMode::Glass;
+            alphaCutoff = 0.01f;
+            useLumaAlpha = diffuse && !texHasAlpha && !opacity;
+            if (!diffuse)
+                opacityValue = std::min(opacityValue, 0.22f);
+        }
+        else if (gltfAlphaMode == "MASK" ||
+                 gltfAlphaMode == "BLEND" ||
+                 nameLower.find("fringe") != std::string::npos ||
+                 nameLower.find("leaves") != std::string::npos)
+        {
+            materialMode = MaterialMode::Cutout;
+            alphaCutoff = gltfCutoff;
+            useLumaAlpha = diffuse && !texHasAlpha && !opacity;
+        }
     }
 
     return Mesh(std::move(vertices),
@@ -170,7 +247,10 @@ Mesh Model::processMesh(aiMesh* mesh, const aiScene* scene, const glm::mat4& nod
                 std::move(diffuse),
                 std::move(opacity),
                 tint,
-                opacityValue);
+                opacityValue,
+                materialMode,
+                alphaCutoff,
+                useLumaAlpha);
 }
 
 std::shared_ptr<Texture> Model::loadMaterialTexture(aiMaterial* material,

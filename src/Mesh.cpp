@@ -10,12 +10,18 @@ Mesh::Mesh(std::vector<Vertex> vertices,
            std::shared_ptr<Texture> diffuse,
            std::shared_ptr<Texture> opacity,
            const glm::vec3& tint,
-           float opacityValue)
+           float opacityValue,
+           MaterialMode mode,
+           float alphaCutoff,
+           bool useLumaAlpha)
     : m_indexCount(static_cast<GLsizei>(indices.size())),
       m_diffuse(std::move(diffuse)),
       m_opacityTexture(std::move(opacity)),
       m_tint(tint),
-      m_opacity(opacityValue)
+      m_opacity(opacityValue),
+      m_mode(mode),
+      m_alphaCutoff(alphaCutoff),
+      m_useLumaAlpha(useLumaAlpha)
 {
     glGenVertexArrays(1, &m_vao);
     glGenBuffers(1, &m_vbo);
@@ -63,7 +69,10 @@ Mesh::Mesh(Mesh&& other) noexcept
       m_diffuse(std::move(other.m_diffuse)),
       m_opacityTexture(std::move(other.m_opacityTexture)),
       m_tint(other.m_tint),
-      m_opacity(other.m_opacity)
+      m_opacity(other.m_opacity),
+      m_mode(other.m_mode),
+      m_alphaCutoff(other.m_alphaCutoff),
+      m_useLumaAlpha(other.m_useLumaAlpha)
 {
     other.m_vao = 0;
     other.m_vbo = 0;
@@ -86,6 +95,9 @@ Mesh& Mesh::operator=(Mesh&& other) noexcept
     m_opacityTexture = std::move(other.m_opacityTexture);
     m_tint = other.m_tint;
     m_opacity = other.m_opacity;
+    m_mode = other.m_mode;
+    m_alphaCutoff = other.m_alphaCutoff;
+    m_useLumaAlpha = other.m_useLumaAlpha;
 
     other.m_vao = 0;
     other.m_vbo = 0;
@@ -109,6 +121,9 @@ void Mesh::draw(Shader& shader,
     shader.setVec3("uTint", tintOverride.x >= 0.0f ? tintOverride : m_tint);
     shader.setFloat("uOpacity", m_opacity);
     shader.setBool("uHasOpacityMap", static_cast<bool>(m_opacityTexture));
+    shader.setInt("uMaterialMode", static_cast<int>(m_mode));
+    shader.setFloat("uAlphaCutoff", m_alphaCutoff);
+    shader.setBool("uUseLumaAlpha", m_useLumaAlpha);
 
     shader.setInt("uTexture", 0);
     shader.setInt("uOpacityMap", 1);
