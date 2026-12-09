@@ -17,6 +17,12 @@ uniform vec2  uUVScale;
 uniform vec3 uLightDirection;   // direction the light travels
 uniform vec3 uLightColor;
 uniform vec3 uAmbientColor;
+uniform vec3 uPointLightPos;
+uniform vec3 uPointLightColor;
+uniform vec3 uSpotLightPos;
+uniform vec3 uSpotLightDir;
+uniform vec3 uSpotLightColor;
+
 
 out vec4 FragColor;
 
@@ -41,7 +47,24 @@ void main()
     float diffuse = max(dot(normal, toLight), 0.0);
 
     vec3 lit = albedo * (uAmbientColor + uLightColor * diffuse);
+      
+    vec3 pointDir = normalize(uPointLightPos - vWorldPosition);
+    float pointDiff = max(dot(normal, pointDir), 0.0);
+    float dist = length(uPointLightPos - vWorldPosition);
+    float att = 1.0 / (1.0 + 0.14 * dist + 0.07 * dist * dist);
+    lit += albedo * uPointLightColor * pointDiff * att;
 
+    vec3 spotDir = normalize(uSpotLightPos - vWorldPosition);
+    float spotDiff = max(dot(normal, spotDir), 0.0);
+    float theta = dot(spotDir, normalize(-uSpotLightDir));
+    float inner = cos(radians(15.0));
+    float outer = cos(radians(25.0));
+    float spotIntensity = clamp((theta - outer) / (inner - outer), 0.0, 1.0);
+    float spotDist = length(uSpotLightPos - vWorldPosition);
+    float spotAtt = 1.0 / (1.0 + 0.14 * spotDist + 0.07 * spotDist * spotDist);
+    lit += albedo * uSpotLightColor * spotDiff * spotIntensity * spotAtt;
+
+    
     // Textures are sampled as sRGB, so convert the final result back
     // to sRGB for the default framebuffer.
     FragColor = vec4(pow(lit, vec3(1.0 / 2.2)), alpha);

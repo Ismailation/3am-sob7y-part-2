@@ -2,6 +2,8 @@
 
 #include <iostream>
 
+#include <cmath>
+
 #include <glm/gtc/matrix_transform.hpp>
 
 #include "Primitives.h"
@@ -90,7 +92,39 @@ void SceneRuntime::draw(Shader& shader,
         m_wallMesh.draw(shader, ceiling, glm::vec2(width / 2.5f, depth / 2.5f), white);
     }
 
-    // Imported models, each with its own translation/rotation/scale.
     for (std::size_t i = 0; i < m_models.size(); ++i)
-        m_models[i]->draw(shader, m_scene.objects[i].transform.matrix());
+    {
+        glm::mat4 model = m_scene.objects[i].transform.matrix();
+        glm::vec3 tint(-1.0f);
+
+        if ((int)i == animObject)
+        {
+            float t = animTime;
+            int type = m_scene.objects[i].animType;
+
+            if (type == 1) // float up and spin
+            {
+                model = glm::translate(model, glm::vec3(0.0f, 0.3f * std::sin(t * 1.57f), 0.0f));
+                model = glm::rotate(model, glm::radians(t * 180.0f), glm::vec3(0.0f, 1.0f, 0.0f));
+            }
+            else if (type == 2) // shake and turn red
+            {
+                model = glm::rotate(model, glm::radians(8.0f * std::sin(t * 20.0f)), glm::vec3(0.0f, 0.0f, 1.0f));
+                tint = glm::vec3(1.0f, 0.3f, 0.3f);
+            }
+            else if (type == 3) // grow/shrink and turn blue
+            {
+                float s = 1.0f + 0.2f * std::sin(t * 6.28f);
+                model = glm::scale(model, glm::vec3(s));
+                tint = glm::vec3(0.4f, 0.6f, 1.0f);
+            }
+            else if (type == 4) // slide forward and turn
+            {
+                model = glm::translate(model, glm::vec3(0.0f, 0.0f, 0.4f * std::sin(t * 1.57f)));
+                model = glm::rotate(model, glm::radians(30.0f * std::sin(t * 1.57f)), glm::vec3(0.0f, 1.0f, 0.0f));
+            }
+        }
+
+        m_models[i]->draw(shader, model, tint);
+    }
 }

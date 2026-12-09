@@ -58,6 +58,11 @@ InputState g_input;
 AppState g_app;
 int g_windowWidth = 1280;
 int g_windowHeight = 720;
+bool g_pointOn = true;
+bool g_spotOn = true;
+int g_spotColor = 0;
+float g_pointBrightness = 1.0f;
+bool g_ePressed = false; 
 
 void framebufferSizeCallback(GLFWwindow*, int width, int height)
 {
@@ -92,6 +97,22 @@ void keyCallback(GLFWwindow*, int key, int, int action, int)
             g_app.viewMode = g_app.lastPerspective;
             g_app.viewChanged = true;
         }
+        if (key == GLFW_KEY_L)
+            g_pointOn = !g_pointOn;
+        if (key == GLFW_KEY_K)
+            g_spotOn = !g_spotOn;
+        if (key == GLFW_KEY_C)
+        {
+            g_spotColor++;
+            if (g_spotColor > 2)
+                g_spotColor = 0;
+        }
+        if (key == GLFW_KEY_EQUAL && g_pointBrightness < 3.0f)
+            g_pointBrightness += 0.25f;
+        if (key == GLFW_KEY_MINUS && g_pointBrightness > 0.0f)
+            g_pointBrightness -= 0.25f;
+        if (key == GLFW_KEY_E)
+            g_ePressed = true;
     }
     else if (action == GLFW_RELEASE)
     {
@@ -119,7 +140,16 @@ void mouseCallback(GLFWwindow*, double x, double y)
 void focusCallback(GLFWwindow*, int focused)
 {
     if (focused)
+    {
         g_input.firstMouse = true;
+        g_input.mouseDX = 0.0f;
+        g_input.mouseDY = 0.0f;
+    }
+    else
+    {
+        for (bool& key : g_input.keys)
+            key = false;
+    }
 }
 
 fs::path findAssetRoot(const char* executablePath)
@@ -216,13 +246,31 @@ void renderSceneFrame(Shader& shader,
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
     shader.use();
-    shader.setMat4("uView", computeViewMatrix(camera, scene.definition(), g_app.viewMode));
+    const glm::mat4 viewMat = (scene.animObject != -1)
+                                  ? camera.view()
+                                  : computeViewMatrix(camera, scene.definition(), g_app.viewMode);
+    shader.setMat4("uView", viewMat);
     shader.setMat4("uProjection",
                    camera.projection(static_cast<float>(width) /
                                      static_cast<float>(height)));
     shader.setVec3("uLightDirection", lightDirection);
     shader.setVec3("uLightColor", lightColor);
     shader.setVec3("uAmbientColor", ambientColor);
+    shader.setVec3("uPointLightPos", scene.definition().pointLightPos);
+    glm::vec3 pointColor = scene.definition().pointLightColor * g_pointBrightness;
+    if (!g_pointOn)
+        pointColor = glm::vec3(0.0f);
+    shader.setVec3("uPointLightColor", pointColor);
+    shader.setVec3("uSpotLightPos", scene.definition().spotLightPos);
+    shader.setVec3("uSpotLightDir", scene.definition().spotLightDir);
+    glm::vec3 spotColor = scene.definition().spotLightColor;
+    if (g_spotColor == 1)
+        spotColor = glm::vec3(2.5f, 0.3f, 0.3f);
+    else if (g_spotColor == 2)
+        spotColor = glm::vec3(0.3f, 0.5f, 2.5f);
+    if (!g_spotOn)
+        spotColor = glm::vec3(0.0f);
+    shader.setVec3("uSpotLightColor", spotColor);
 
     scene.draw(shader,
                g_app.viewMode == ViewMode::Top,
@@ -394,10 +442,14 @@ int main(int argc, char** argv)
         // Part 1: one simple directional light + ambient.  Part 3 will
         // replace this with directional + point + spot lights.
         const glm::vec3 lightDirection = glm::normalize(glm::vec3(-0.35f, -1.0f, -0.25f));
-        const glm::vec3 lightColor = glm::vec3(1.0f, 0.93f, 0.82f) * 0.9f;
-        const glm::vec3 ambientColor = glm::vec3(0.34f, 0.35f, 0.38f);
+        const glm::vec3 lightColor = glm::vec3(1.0f, 0.93f, 0.82f) * 0.4f;
+        const glm::vec3 ambientColor = glm::vec3(0.12f, 0.12f, 0.14f);
 
         float lastFrame = static_cast<float>(glfwGetTime());
+        glm::vec3 savedPos(0.0f);
+        float savedYaw = 0.0f;
+        float savedPitch = 0.0f;
+        float targetYaw = 0.0f;
 
         while (!glfwWindowShouldClose(window))
         {
@@ -412,15 +464,100 @@ int main(int argc, char** argv)
             if (g_app.sceneChanged)
             {
                 g_app.sceneChanged = false;
+                scenes[g_app.activeScene]->animObject = -1;
+                scenes[g_app.activeScene]->animTime = 0.0f;
                 resetPlayerForScene(scenes[g_app.activeScene]->definition());
             }
 
-            const Scene& currentScene = scenes[g_app.activeScene]->definition();
-            processInput(window, deltaTime, camera, currentScene);
+            SceneRuntime& current = *scenes[g_app.activeScene];
+            const Scene& currentScene = current.definition();
+
+            if (current.animObject == -1)
+            {
+                processInput(window, deltaTime, camera, currentScene);
+            }
+            else
+            {
+                g_input.mouseDX = 0.0f;
+                g_input.mouseDY = 0.0f;
+                if (g_input.keys[GLFW_KEY_ESCAPE])
+                    glfwSetWindowShouldClose(window, GLFW_TRUE);
+            }
+
             if (g_app.viewChanged)
             {
                 g_app.viewChanged = false;
                 updateWindowTitle(window, currentScene);
+            }
+
+            if (g_ePressed)
+            {
+                g_ePressed = false;
+
+                if (current.animObject == -1)
+                {
+                    const glm::vec3 eyePos = g_app.playerPos + glm::vec3(0.0f, 1.50f, 0.0f);
+                    for (int i = 0; i < (int)currentScene.objects.size(); i++)
+                    {
+                        const SceneObject& obj = currentScene.objects[i];
+                        if (obj.animType == 0)
+                            continue;
+
+                        glm::vec3 toObj = obj.transform.position - eyePos;
+                        toObj.y = 0.0f;
+                        float dist = glm::length(toObj);
+                        if (dist > obj.range || dist < 0.01f)
+                            continue;
+
+                        float d = glm::dot(camera.flatFront(), glm::normalize(toObj));
+                        d = glm::clamp(d, -1.0f, 1.0f);
+                        float angle = glm::degrees(std::acos(d));
+
+                        if (angle < 30.0f)
+                        {
+                            std::cout << "Interacting with " << obj.name << "\n";
+                            current.animObject = i;
+                            current.animTime = 0.0f;
+                            savedPos = eyePos;
+                            savedYaw = camera.yaw;
+                            savedPitch = camera.pitch;
+
+                            targetYaw = obj.camYaw;
+                            while (targetYaw - savedYaw > 180.0f)
+                                targetYaw -= 360.0f;
+                            while (targetYaw - savedYaw < -180.0f)
+                                targetYaw += 360.0f;
+                            break;
+                        }
+                    }
+                }
+            }
+
+            if (current.animObject != -1)
+            {
+                current.animTime += deltaTime;
+
+                const SceneObject& obj = current.definition().objects[current.animObject];
+                float t = current.animTime;
+                float k = 1.0f;
+                if (t < 0.5f)
+                    k = t / 0.5f;
+                else if (t > 1.5f)
+                    k = (2.0f - t) / 0.5f;
+                k = glm::clamp(k, 0.0f, 1.0f);
+
+                camera.position = glm::mix(savedPos, obj.camPos, k);
+                camera.yaw = glm::mix(savedYaw, targetYaw, k);
+                camera.pitch = glm::mix(savedPitch, obj.camPitch, k);
+
+                if (current.animTime > 2.0f)
+                {
+                    current.animObject = -1;
+                    current.animTime = 0.0f;
+                    camera.position = savedPos;
+                    camera.yaw = savedYaw;
+                    camera.pitch = savedPitch;
+                }
             }
 
             glfwGetFramebufferSize(window, &g_windowWidth, &g_windowHeight);
@@ -430,7 +567,7 @@ int main(int argc, char** argv)
                 continue;
             }
 
-            renderSceneFrame(shader, camera, *scenes[g_app.activeScene], playerModel,
+            renderSceneFrame(shader, camera, current, playerModel,
                              g_windowWidth, g_windowHeight,
                              lightDirection, lightColor, ambientColor);
 
