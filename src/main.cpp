@@ -181,6 +181,7 @@ fs::path findAssetRoot(const char* executablePath)
         "or from the build folder (assets are copied there automatically).");
 }
 
+// Short label for the current view mode
 const char* viewModeName(ViewMode mode)
 {
     switch (mode)
@@ -202,6 +203,7 @@ void updateWindowTitle(GLFWwindow* window, const Scene& scene)
     glfwSetWindowTitle(window, title.c_str());
 }
 
+// Build view matrix based on active camera mode
 glm::mat4 computeViewMatrix(const Camera& camera, const Scene& scene, ViewMode mode)
 {
     const glm::vec3 up(0.0f, 1.0f, 0.0f);
@@ -430,6 +432,7 @@ int main(int argc, char** argv)
             }
         }
 
+        // Put player at the scene start position
         auto resetPlayerForScene = [&](const Scene& scene)
         {
             g_app.playerPos = glm::vec3(scene.cameraStart.x, 0.0f, scene.cameraStart.z);
