@@ -43,6 +43,8 @@ void main()
     vec3 albedo = baseColor.rgb * uTint;
 
     vec3 normal = normalize(vNormal);
+    if (!gl_FrontFacing)
+        normal = -normal;
     vec3 toLight = normalize(-uLightDirection);
     float diffuse = max(dot(normal, toLight), 0.0);
 

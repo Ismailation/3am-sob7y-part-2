@@ -25,8 +25,8 @@ public:
 
 private:
     void load(const std::string& path);
-    void processNode(aiNode* node, const aiScene* scene);
-    Mesh processMesh(aiMesh* mesh, const aiScene* scene);
+    void processNode(aiNode* node, const aiScene* scene, const glm::mat4& parentTransform);
+    Mesh processMesh(aiMesh* mesh, const aiScene* scene, const glm::mat4& nodeTransform);
 
     std::shared_ptr<Texture> loadMaterialTexture(aiMaterial* material,
                                                  aiTextureType type,

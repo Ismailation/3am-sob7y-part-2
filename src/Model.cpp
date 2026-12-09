@@ -8,8 +8,21 @@
 #include <assimp/Importer.hpp>
 #include <assimp/material.h>
 #include <assimp/postprocess.h>
+#include <glm/gtc/matrix_inverse.hpp>
 
 namespace fs = std::filesystem;
+
+namespace
+{
+glm::mat4 aiToGlm(const aiMatrix4x4& m)
+{
+    return glm::mat4(
+        m.a1, m.b1, m.c1, m.d1,
+        m.a2, m.b2, m.c2, m.d2,
+        m.a3, m.b3, m.c3, m.d3,
+        m.a4, m.b4, m.c4, m.d4);
+}
+} // namespace
 
 Model::Model(const std::string& path)
 {
@@ -25,14 +38,13 @@ void Model::load(const std::string& path)
     const aiScene* scene = importer.ReadFile(
         path,
         aiProcess_Triangulate |
-        aiProcess_FlipUVs |
         aiProcess_GenSmoothNormals |
         aiProcess_JoinIdenticalVertices);
 
     if (!scene || (scene->mFlags & AI_SCENE_FLAGS_INCOMPLETE) || !scene->mRootNode)
         throw std::runtime_error("Assimp could not load '" + path + "': " + importer.GetErrorString());
 
-    processNode(scene->mRootNode, scene);
+    processNode(scene->mRootNode, scene, glm::mat4(1.0f));
 
     if (m_meshes.empty())
         throw std::runtime_error("Model has no meshes: " + path);
@@ -44,40 +56,47 @@ void Model::draw(Shader& shader, const glm::mat4& modelMatrix, const glm::vec3& 
         mesh.draw(shader, modelMatrix, glm::vec2(1.0f), tint);
 }
 
-void Model::processNode(aiNode* node, const aiScene* scene)
+void Model::processNode(aiNode* node, const aiScene* scene, const glm::mat4& parentTransform)
 {
+    const glm::mat4 nodeTransform = parentTransform * aiToGlm(node->mTransformation);
+
     for (unsigned int i = 0; i < node->mNumMeshes; ++i)
     {
         aiMesh* mesh = scene->mMeshes[node->mMeshes[i]];
-        m_meshes.push_back(processMesh(mesh, scene));
+        m_meshes.push_back(processMesh(mesh, scene, nodeTransform));
     }
 
     for (unsigned int i = 0; i < node->mNumChildren; ++i)
-        processNode(node->mChildren[i], scene);
+        processNode(node->mChildren[i], scene, nodeTransform);
 }
 
-Mesh Model::processMesh(aiMesh* mesh, const aiScene* scene)
+Mesh Model::processMesh(aiMesh* mesh, const aiScene* scene, const glm::mat4& nodeTransform)
 {
     std::vector<Vertex> vertices;
     vertices.reserve(mesh->mNumVertices);
+
+    const glm::mat3 normalMatrix = glm::inverseTranspose(glm::mat3(nodeTransform));
 
     for (unsigned int i = 0; i < mesh->mNumVertices; ++i)
     {
         Vertex vertex{};
 
-        vertex.position = glm::vec3(mesh->mVertices[i].x,
-                                    mesh->mVertices[i].y,
-                                    mesh->mVertices[i].z);
+        const glm::vec4 pos = nodeTransform * glm::vec4(mesh->mVertices[i].x,
+                                                        mesh->mVertices[i].y,
+                                                        mesh->mVertices[i].z,
+                                                        1.0f);
+        vertex.position = glm::vec3(pos);
 
         if (mesh->mNormals)
         {
-            vertex.normal = glm::vec3(mesh->mNormals[i].x,
-                                      mesh->mNormals[i].y,
-                                      mesh->mNormals[i].z);
+            const glm::vec3 n(mesh->mNormals[i].x,
+                              mesh->mNormals[i].y,
+                              mesh->mNormals[i].z);
+            vertex.normal = glm::normalize(normalMatrix * n);
         }
         else
         {
-            vertex.normal = glm::vec3(0.0f, 1.0f, 0.0f);
+            vertex.normal = glm::normalize(normalMatrix * glm::vec3(0.0f, 1.0f, 0.0f));
         }
 
         if (mesh->mTextureCoords[0])
@@ -124,10 +143,12 @@ Mesh Model::processMesh(aiMesh* mesh, const aiScene* scene)
         opacity = loadMaterialTexture(material, aiTextureType_OPACITY, scene, false);
 
         aiColor4D color;
+        bool hasBaseColorAlpha = false;
         if (aiGetMaterialColor(material, AI_MATKEY_BASE_COLOR, &color) == AI_SUCCESS)
         {
             tint = glm::vec3(color.r, color.g, color.b);
             opacityValue = color.a;
+            hasBaseColorAlpha = true;
         }
         else if (aiGetMaterialColor(material, AI_MATKEY_COLOR_DIFFUSE, &color) == AI_SUCCESS)
         {
@@ -135,9 +156,12 @@ Mesh Model::processMesh(aiMesh* mesh, const aiScene* scene)
             opacityValue = color.a;
         }
 
-        float materialOpacity = 1.0f;
-        if (material->Get(AI_MATKEY_OPACITY, materialOpacity) == AI_SUCCESS)
-            opacityValue *= materialOpacity;
+        if (!hasBaseColorAlpha || opacityValue >= 0.999f)
+        {
+            float materialOpacity = 1.0f;
+            if (material->Get(AI_MATKEY_OPACITY, materialOpacity) == AI_SUCCESS)
+                opacityValue *= materialOpacity;
+        }
 
     }
 
