@@ -25,6 +25,9 @@ uniform vec3 uPointLightColor;
 uniform vec3 uSpotLightPos;
 uniform vec3 uSpotLightDir;
 uniform vec3 uSpotLightColor;
+uniform vec3  uCameraPos;
+uniform float uFogDensity;
+uniform vec3  uFogColor;
 
 
 out vec4 FragColor;
@@ -109,7 +112,14 @@ void main()
     lit += albedo * uSpotLightColor * spotDiff * spotIntensity * spotAtt;
 
     
+    if (uFogDensity > 0.0001)
+    {
+        float camDist = length(uCameraPos - vWorldPosition);
+        float fogFactor = clamp(exp(-(camDist * uFogDensity) * (camDist * uFogDensity)), 0.0, 1.0);
+        lit = mix(uFogColor, lit, fogFactor);
+    }
+
     // Textures are sampled as sRGB, so convert the final result back
     // to sRGB for the default framebuffer.
-    FragColor = vec4(pow(lit, vec3(1.0 / 2.2)), alpha);
+    FragColor = vec4(pow(max(lit, vec3(0.0)), vec3(1.0 / 2.2)), alpha);
 }

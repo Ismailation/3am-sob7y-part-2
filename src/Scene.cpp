@@ -72,6 +72,18 @@ std::vector<Scene> createScenes()
          {{-1.10f, 2.17f, -1.55f}, {0.0f, 0.0f, 0.0f}, {0.125f, 0.125f, 0.125f}}},
     };
 
+    livingRoom.window = {true, 0.10f, 1.80f, 1.00f, 1.40f};
+    livingRoom.stalkerModel = "models/horror/Character_Monster_04.fbx";
+    livingRoom.windowWatcherModel = "models/horror/Character_Monster.fbx";
+    livingRoom.cutawayMonsterModel = "models/horror/Character_Killer_01.fbx";
+    livingRoom.stalkerAnchors = {
+        {-3.60f, 0.0f, -0.50f},
+        { 4.50f, 0.0f, -3.50f},
+        { 4.60f, 0.0f,  2.50f},
+        {-3.60f, 0.0f,  2.80f},
+        { 0.80f, 0.0f, -3.50f},
+    };
+
     scenes.push_back(std::move(livingRoom));
 
     // ---------------------------------------------------------------
@@ -128,6 +140,17 @@ std::vector<Scene> createScenes()
 
         {"Bedside Lantern", "lantern/lantern.glb",
          {{-3.45f, 0.76f, -3.25f}, {0.0f, 0.0f, 0.0f}, {0.65f, 0.65f, 0.65f}}},
+    };
+
+    bedroom.window.enabled = false;
+    bedroom.stalkerModel = "models/horror/Character_Monster_03.fbx";
+    bedroom.windowWatcherModel = "";
+    bedroom.cutawayMonsterModel = "models/horror/Character_Killer_07.fbx";
+    bedroom.stalkerAnchors = {
+        {-4.00f, 0.0f,  0.50f},
+        { 3.40f, 0.0f, -3.00f},
+        { 3.60f, 0.0f,  2.80f},
+        {-0.20f, 0.0f, -2.80f},
     };
 
     scenes.push_back(std::move(bedroom));

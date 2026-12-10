@@ -22,6 +22,8 @@ public:
     
     const std::string& path() const { return m_path; }
     std::size_t meshCount() const { return m_meshes.size(); }
+    const glm::vec3& boundsMin() const { return m_boundsMin; }
+    const glm::vec3& boundsMax() const { return m_boundsMax; }
 
 private:
     void load(const std::string& path);
@@ -36,4 +38,7 @@ private:
     std::string m_path;
     std::string m_directory;
     std::vector<Mesh> m_meshes;
+    glm::vec3 m_boundsMin = glm::vec3(0.0f);
+    glm::vec3 m_boundsMax = glm::vec3(0.0f);
+    bool m_hasBounds = false;
 };

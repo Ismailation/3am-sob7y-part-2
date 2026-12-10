@@ -4,6 +4,7 @@
 #include <memory>
 #include <vector>
 
+#include "HorrorSystem.h"
 #include "Mesh.h"
 #include "Model.h"
 #include "Scene.h"
@@ -21,15 +22,23 @@ public:
     SceneRuntime& operator=(const SceneRuntime&) = delete;
 
     void draw(Shader& shader,
+              const HorrorSystem& horror,
+              const glm::vec3& playerPos,
               bool hideCeiling = false,
               bool hideFrontWall = false,
               bool hideRightWall = false) const;
 
     const Scene& definition() const { return m_scene; }
-        int animObject = -1;
+    int animObject = -1;
     float animTime = 0.0f;
-    
+
 private:
+    void drawLeftWallWithWindow(Shader& shader,
+                                float width,
+                                float depth,
+                                float height,
+                                const HorrorSystem& horror) const;
+
     Scene m_scene;
 
     std::shared_ptr<Texture> m_floorTexture;
@@ -37,6 +46,12 @@ private:
 
     Mesh m_floorMesh;
     Mesh m_wallMesh;
+    Mesh m_frameMesh;
+    Mesh m_glassMesh;
+    Mesh m_nightBackdropMesh;
 
     std::vector<std::unique_ptr<Model>> m_models;
+    std::unique_ptr<Model> m_stalkerModel;
+    std::unique_ptr<Model> m_windowWatcherModel;
+    std::unique_ptr<Model> m_cutawayMonsterModel;
 };

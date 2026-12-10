@@ -58,6 +58,7 @@ target_include_directories(glad PUBLIC external/glad/include)
 add_executable(Project2
     src/main.cpp
     src/Camera.cpp
+    src/HorrorSystem.cpp
     src/Mesh.cpp
     src/Model.cpp
     src/Primitives.cpp
@@ -82,6 +83,7 @@ else()
 endif()
 
 if (WIN32)
+    target_compile_definitions(Project2 PRIVATE NOMINMAX)
     target_link_libraries(Project2 PRIVATE opengl32)
 elseif (APPLE)
     target_link_libraries(Project2 PRIVATE "-framework OpenGL")

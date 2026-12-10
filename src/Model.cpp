@@ -120,6 +120,18 @@ Mesh Model::processMesh(aiMesh* mesh, const aiScene* scene, const glm::mat4& nod
                                                         1.0f);
         vertex.position = glm::vec3(pos);
 
+        if (!m_hasBounds)
+        {
+            m_boundsMin = vertex.position;
+            m_boundsMax = vertex.position;
+            m_hasBounds = true;
+        }
+        else
+        {
+            m_boundsMin = glm::min(m_boundsMin, vertex.position);
+            m_boundsMax = glm::max(m_boundsMax, vertex.position);
+        }
+
         if (mesh->mNormals)
         {
             const glm::vec3 n(mesh->mNormals[i].x,

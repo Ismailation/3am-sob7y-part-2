@@ -1,0 +1,422 @@
+#include "HorrorSystem.h"
+
+#include <algorithm>
+#include <cmath>
+#include <iostream>
+
+#include <glm/gtc/matrix_transform.hpp>
+
+void HorrorSystem::toggle(int activeScene,
+                          const glm::vec3& playerPos,
+                          const glm::vec3& playerForward,
+                          const Scene& scene)
+{
+    active = !active;
+
+    if (active)
+    {
+        std::cout << "[Horror] Horror mode ENABLED\n";
+        time = 0.0f;
+        blend = 0.15f;
+        dread = 0.0f;
+        blackoutTimer = 0.12f;
+        joltTimer = 0.25f;
+        lightningFlash = 0.0f;
+        m_teleportCooldown = 1.8f;
+        m_stalkerStareTime = 0.0f;
+        m_watcherStareTime = 0.0f;
+        m_watcherDuckTimer = 0.0f;
+        watcherCreep = 0.0f;
+        watcherDuckAmount = 0.0f;
+        m_nextLightningTime = 5.5f;
+        pickStalkerAnchor(activeScene, playerPos, playerForward, scene, false);
+    }
+    else
+    {
+        std::cout << "[Horror] Horror mode DISABLED\n";
+        blend = 0.0f;
+        time = 0.0f;
+        dread = 0.0f;
+        blackoutTimer = 0.0f;
+        joltTimer = 0.0f;
+        lightningFlash = 0.0f;
+        m_teleportCooldown = 0.0f;
+        m_stalkerStareTime = 0.0f;
+        m_watcherStareTime = 0.0f;
+        m_watcherDuckTimer = 0.0f;
+        watcherCreep = 0.0f;
+        watcherDuckAmount = 0.0f;
+    }
+}
+
+void HorrorSystem::onSceneChanged(int newScene,
+                                  const glm::vec3& playerPos,
+                                  const glm::vec3& playerForward,
+                                  const Scene& scene)
+{
+    if (!active)
+        return;
+
+    m_teleportCooldown = 1.5f;
+    m_stalkerStareTime = 0.0f;
+    m_watcherStareTime = 0.0f;
+    m_watcherDuckTimer = 0.0f;
+    watcherCreep = 0.0f;
+    watcherDuckAmount = 0.0f;
+    pickStalkerAnchor(newScene, playerPos, playerForward, scene, false);
+}
+
+void HorrorSystem::update(float deltaTime,
+                          int activeScene,
+                          const glm::vec3& playerPos,
+                          const glm::vec3& playerForward,
+                          const Scene& scene)
+{
+    if (!active)
+    {
+        blend = 0.0f;
+        dread = 0.0f;
+        return;
+    }
+
+    time += deltaTime;
+    blend = std::min(1.0f, blend + deltaTime * 2.0f);
+
+    if (blackoutTimer > 0.0f)
+        blackoutTimer = std::max(0.0f, blackoutTimer - deltaTime);
+
+    if (joltTimer > 0.0f)
+        joltTimer = std::max(0.0f, joltTimer - deltaTime);
+
+    if (m_teleportCooldown > 0.0f)
+        m_teleportCooldown = std::max(0.0f, m_teleportCooldown - deltaTime);
+
+    // Periodic lightning flash outside the window and through the room.
+    m_nextLightningTime -= deltaTime;
+    if (m_nextLightningTime <= 0.0f)
+    {
+        lightningFlash = 1.0f;
+        m_nextLightningTime = 7.5f + 4.5f * (0.5f + 0.5f * std::sin(time * 2.31f));
+    }
+    if (lightningFlash > 0.0f)
+        lightningFlash = std::max(0.0f, lightningFlash - deltaTime * 5.5f);
+
+    // Stalker facing, proximity dread, and teleport logic.
+    if (!scene.stalkerAnchors.empty())
+    {
+        const int idx = std::clamp(activeScene, 0, 1);
+        if (m_anchorIndex[idx] < 0 ||
+            m_anchorIndex[idx] >= static_cast<int>(scene.stalkerAnchors.size()))
+        {
+            pickStalkerAnchor(idx, playerPos, playerForward, scene, false);
+        }
+
+        stalkerPos = scene.stalkerAnchors[m_anchorIndex[idx]];
+
+        glm::vec3 toCenter = -stalkerPos;
+        toCenter.y = 0.0f;
+        if (glm::length(toCenter) > 0.001f)
+            stalkerYawDeg = glm::degrees(std::atan2(-toCenter.z, toCenter.x));
+
+        glm::vec3 toPlayer = playerPos - stalkerPos;
+        toPlayer.y = 0.0f;
+        const float dist = glm::length(toPlayer);
+
+        dread = glm::clamp((5.2f - dist) / 2.6f, 0.0f, 1.0f);
+
+        // Check if player is staring directly at the Stalker.
+        if (dist > 0.01f && dist < 5.0f)
+        {
+            const glm::vec3 toStalker = glm::normalize(glm::vec3(stalkerPos.x - playerPos.x,
+                                                                 0.0f,
+                                                                 stalkerPos.z - playerPos.z));
+            const float facing = glm::dot(playerForward, toStalker);
+            if (facing > 0.86f)
+                m_stalkerStareTime += deltaTime;
+            else
+                m_stalkerStareTime = std::max(0.0f, m_stalkerStareTime - deltaTime * 1.5f);
+        }
+        else
+        {
+            m_stalkerStareTime = 0.0f;
+        }
+
+        // Teleport when the player gets too close or stares closely for too long.
+        const bool tooClose = (dist < 2.75f);
+        const bool staredTooLong = (m_stalkerStareTime > 1.75f && dist < 4.5f);
+        if ((tooClose || staredTooLong) && m_teleportCooldown <= 0.0f)
+        {
+            pickStalkerAnchor(idx, playerPos, playerForward, scene, true);
+            blackoutTimer = 0.16f;
+            joltTimer = 0.28f;
+            m_teleportCooldown = 2.2f;
+            m_stalkerStareTime = 0.0f;
+            std::cout << "[Horror] Stalker teleported!\n";
+        }
+    }
+    else
+    {
+        dread = 0.0f;
+    }
+
+    // Window Watcher creep & duck behavior (when the active room has a window).
+    if (scene.window.enabled)
+    {
+        if (m_watcherDuckTimer > 0.0f)
+        {
+            m_watcherDuckTimer = std::max(0.0f, m_watcherDuckTimer - deltaTime);
+            watcherDuckAmount = std::min(1.0f, watcherDuckAmount + deltaTime * 4.5f);
+            watcherCreep = std::max(0.0f, watcherCreep - deltaTime * 0.8f);
+        }
+        else
+        {
+            watcherDuckAmount = std::max(0.0f, watcherDuckAmount - deltaTime * 1.4f);
+            watcherCreep = std::min(1.0f, watcherCreep + deltaTime * 0.08f);
+
+            const glm::vec3 windowWorld(-scene.floorSize.x * 0.5f, 0.0f, scene.window.centerZ);
+            const glm::vec3 toWin = windowWorld - glm::vec3(playerPos.x, 0.0f, playerPos.z);
+            const float winDist = glm::length(toWin);
+            if (winDist < 2.4f && winDist > 0.01f)
+            {
+                const float lookDot = glm::dot(playerForward, glm::normalize(toWin));
+                if (lookDot > 0.72f)
+                    m_watcherStareTime += deltaTime;
+                else
+                    m_watcherStareTime = std::max(0.0f, m_watcherStareTime - deltaTime);
+
+                if (m_watcherStareTime > 0.85f)
+                {
+                    m_watcherDuckTimer = 6.5f;
+                    m_watcherStareTime = 0.0f;
+                    joltTimer = std::max(joltTimer, 0.14f);
+                }
+            }
+            else
+            {
+                m_watcherStareTime = std::max(0.0f, m_watcherStareTime - deltaTime);
+            }
+        }
+    }
+}
+
+void HorrorSystem::pickStalkerAnchor(int sceneIndex,
+                                     const glm::vec3& playerPos,
+                                     const glm::vec3& playerForward,
+                                     const Scene& scene,
+                                     bool preferBehind)
+{
+    if (scene.stalkerAnchors.empty())
+        return;
+
+    const int idx = std::clamp(sceneIndex, 0, 1);
+    const int current = m_anchorIndex[idx];
+
+    int bestIndex = 0;
+    float bestScore = -1e9f;
+
+    for (int i = 0; i < static_cast<int>(scene.stalkerAnchors.size()); ++i)
+    {
+        if (i == current && scene.stalkerAnchors.size() > 1)
+            continue;
+
+        const glm::vec3& candidate = scene.stalkerAnchors[i];
+        glm::vec3 diff = candidate - playerPos;
+        diff.y = 0.0f;
+        const float dist = glm::length(diff);
+        if (dist < 0.01f)
+            continue;
+
+        // Strongly prefer anchors at least 3.3m away, and behind the player on teleports.
+        float score = dist;
+        if (dist < 3.3f)
+            score -= 6.0f;
+
+        if (preferBehind)
+        {
+            const float frontDot = glm::dot(playerForward, diff / dist);
+            score -= frontDot * 3.5f; // negative dot (behind player) boosts score
+        }
+
+        if (score > bestScore)
+        {
+            bestScore = score;
+            bestIndex = i;
+        }
+    }
+
+    m_anchorIndex[idx] = bestIndex;
+    stalkerPos = scene.stalkerAnchors[bestIndex];
+    glm::vec3 toCenter = -stalkerPos;
+    toCenter.y = 0.0f;
+    if (glm::length(toCenter) > 0.001f)
+        stalkerYawDeg = glm::degrees(std::atan2(-toCenter.z, toCenter.x));
+}
+
+glm::vec3 HorrorSystem::cameraShakeOffset(bool isCutawayView) const
+{
+    if (blend <= 0.001f)
+        return glm::vec3(0.0f);
+
+    const float baseAmp = (0.012f + 0.026f * dread) * blend;
+    const float joltAmp = (joltTimer > 0.0f) ? (0.085f * (joltTimer / 0.28f)) : 0.0f;
+    const float amp = (baseAmp + joltAmp) * (isCutawayView ? 0.55f : 1.0f);
+
+    const float sx = std::sin(time * 23.0f) * 0.6f + std::sin(time * 37.3f) * 0.4f;
+    const float sy = std::cos(time * 19.7f) * 0.6f + std::sin(time * 43.1f) * 0.4f;
+    const float sz = std::sin(time * 29.1f) * 0.5f;
+    return glm::vec3(sx, sy, sz) * amp;
+}
+
+float HorrorSystem::cameraRollRadians(bool isCutawayView) const
+{
+    if (blend <= 0.001f || isCutawayView)
+        return 0.0f;
+
+    const float slowTiltDeg = (2.4f + 1.8f * dread) * std::sin(time * 0.85f);
+    const float joltDeg = (joltTimer > 0.0f)
+                              ? (4.5f * (joltTimer / 0.28f) * std::sin(time * 52.0f))
+                              : 0.0f;
+    return glm::radians((slowTiltDeg + joltDeg) * blend);
+}
+
+HorrorLights HorrorSystem::computeLights(const glm::vec3& baseDirColor,
+                                         const glm::vec3& baseAmbient,
+                                         const glm::vec3& basePointColor,
+                                         const glm::vec3& baseSpotDir,
+                                         const glm::vec3& baseSpotColor,
+                                         bool isCutawayView) const
+{
+    HorrorLights out;
+    out.dirColor = baseDirColor;
+    out.ambientColor = baseAmbient;
+    out.pointColor = basePointColor;
+    out.spotDir = baseSpotDir;
+    out.spotColor = baseSpotColor;
+    out.clearColor = glm::vec3(0.055f, 0.06f, 0.07f);
+    out.fogColor = glm::vec3(0.020f, 0.018f, 0.028f);
+    out.fogDensity = 0.0f;
+
+    if (blend <= 0.001f)
+        return out;
+
+    const float b = blend;
+
+    // Dim eerie moonlight directional + ambient, spiking briefly during lightning.
+    glm::vec3 horrorDir = glm::vec3(0.11f, 0.13f, 0.20f) + glm::vec3(0.90f, 0.95f, 1.15f) * lightningFlash;
+    glm::vec3 horrorAmbient = glm::vec3(0.028f, 0.025f, 0.038f) + glm::vec3(0.14f, 0.16f, 0.22f) * lightningFlash;
+    out.dirColor = glm::mix(baseDirColor, horrorDir, b);
+    out.ambientColor = glm::mix(baseAmbient, horrorAmbient, b);
+
+    // Chaotic flickering crimson-orange point light.
+    const float flickerWave =
+        0.65f +
+        0.22f * std::sin(time * 13.7f) +
+        0.18f * std::sin(time * 29.3f + 1.1f) +
+        0.15f * std::cos(time * 47.1f);
+    float flicker = glm::clamp(flickerWave, 0.08f, 1.35f);
+    if (std::sin(time * 5.7f) > 0.93f)
+        flicker *= 0.12f; // sudden eerie sputter dip
+
+    glm::vec3 horrorPoint = basePointColor * glm::vec3(1.15f, 0.34f, 0.20f) * flicker;
+    out.pointColor = glm::mix(basePointColor, horrorPoint, b);
+
+    // Creepy sweeping spotlight pulsing between ghostly pale blue and blood red.
+    const float sweepSpeed = 0.85f + 0.55f * dread;
+    const glm::vec3 sweepOffset(0.45f * std::sin(time * sweepSpeed),
+                                0.0f,
+                                0.45f * std::cos(time * (sweepSpeed * 0.77f)));
+    out.spotDir = glm::normalize(glm::mix(baseSpotDir, glm::normalize(baseSpotDir + sweepOffset), b));
+
+    const float redPulse = 0.5f + 0.5f * std::sin(time * (1.4f + dread * 1.6f));
+    const float spotFlicker = 0.72f + 0.28f * std::sin(time * 19.3f);
+    const glm::vec3 creepySpotTint = glm::mix(glm::vec3(0.55f, 0.75f, 1.15f),
+                                              glm::vec3(2.20f, 0.22f, 0.20f),
+                                              redPulse);
+    glm::vec3 horrorSpot = (glm::length(baseSpotColor) > 0.001f)
+                               ? (creepySpotTint * spotFlicker * 1.35f)
+                               : glm::vec3(0.0f);
+    out.spotColor = glm::mix(baseSpotColor, horrorSpot, b);
+
+    // Brief blackout when the Stalker teleports.
+    if (blackoutTimer > 0.0f)
+    {
+        out.pointColor *= 0.05f;
+        out.spotColor *= 0.05f;
+        out.dirColor *= 0.25f;
+    }
+
+    // Simple spooky room fog (gentler density in cutaway views so rooms & exterior monsters stay clear).
+    out.fogColor = glm::vec3(0.018f, 0.016f, 0.026f) + glm::vec3(0.06f, 0.07f, 0.10f) * lightningFlash;
+    out.fogDensity = (isCutawayView ? 0.028f : 0.145f) * b;
+    out.clearColor = glm::mix(glm::vec3(0.055f, 0.06f, 0.07f), out.fogColor, b);
+
+    return out;
+}
+
+void HorrorSystem::applyObjectTransform(const std::string& objectName,
+                                        glm::mat4& model,
+                                        glm::vec3& tint) const
+{
+    if (blend <= 0.001f)
+        return;
+
+    const float b = blend;
+
+    if (objectName == "Chandelier")
+    {
+        const float swingX = 10.0f * std::sin(time * 1.35f) * b;
+        const float swingZ = 7.0f * std::cos(time * 1.05f) * b;
+        model = glm::rotate(model, glm::radians(swingX), glm::vec3(1.0f, 0.0f, 0.0f));
+        model = glm::rotate(model, glm::radians(swingZ), glm::vec3(0.0f, 0.0f, 1.0f));
+    }
+    else if (objectName == "Wall Clock")
+    {
+        const float twitch = (11.0f * std::sin(time * 2.1f) + 4.5f * std::sin(time * 17.0f)) * b;
+        model = glm::rotate(model, glm::radians(twitch), glm::vec3(0.0f, 0.0f, 1.0f));
+        const float pulse = 0.5f + 0.5f * std::sin(time * 3.0f);
+        tint = glm::mix(glm::vec3(1.0f), glm::vec3(1.0f, 0.45f, 0.45f), pulse * 0.65f * b);
+    }
+    else if (objectName == "Television")
+    {
+        const float jitter = 0.015f * std::sin(time * 31.0f) * b;
+        model = glm::translate(model, glm::vec3(jitter, 0.0f, 0.0f));
+        const float staticPulse = 0.5f + 0.5f * std::sin(time * 24.0f);
+        tint = glm::mix(glm::vec3(0.55f, 0.70f, 1.15f), glm::vec3(1.10f, 0.38f, 0.40f), staticPulse);
+    }
+    else if (objectName == "Armchair")
+    {
+        const float slowTurn = 18.0f * std::sin(time * 0.65f) * b;
+        model = glm::rotate(model, glm::radians(slowTurn), glm::vec3(0.0f, 1.0f, 0.0f));
+    }
+    else if (objectName == "Oil Lamp")
+    {
+        const float hover = (0.09f + 0.05f * std::sin(time * 1.8f)) * b;
+        model = glm::translate(model, glm::vec3(0.0f, hover, 0.0f));
+        model = glm::rotate(model, glm::radians(time * 38.0f * b), glm::vec3(0.0f, 1.0f, 0.0f));
+    }
+    else if (objectName == "Grandfather Clock")
+    {
+        const float sway = 4.5f * std::sin(time * 1.1f) * b;
+        model = glm::rotate(model, glm::radians(sway), glm::vec3(0.0f, 0.0f, 1.0f));
+        const float pulse = 0.5f + 0.5f * std::sin(time * 2.2f);
+        tint = glm::mix(glm::vec3(1.0f), glm::vec3(1.0f, 0.42f, 0.42f), pulse * 0.55f * b);
+    }
+    else if (objectName == "Wall Mirror")
+    {
+        const float tilt = 7.5f * std::sin(time * 0.9f) * b;
+        const float shiver = 0.008f * std::sin(time * 27.0f) * b;
+        model = glm::translate(model, glm::vec3(shiver, 0.0f, 0.04f * b));
+        model = glm::rotate(model, glm::radians(tilt), glm::vec3(0.0f, 0.0f, 1.0f));
+    }
+    else if (objectName == "Desk Chair")
+    {
+        model = glm::rotate(model, glm::radians(time * 32.0f * b), glm::vec3(0.0f, 1.0f, 0.0f));
+    }
+    else if (objectName == "Bedside Lantern" || objectName == "Ceramic Vase")
+    {
+        const float phase = (objectName == "Ceramic Vase") ? 1.7f : 0.0f;
+        const float hover = (0.11f + 0.055f * std::sin(time * 1.6f + phase)) * b;
+        model = glm::translate(model, glm::vec3(0.0f, hover, 0.0f));
+        model = glm::rotate(model, glm::radians(time * 28.0f * b), glm::vec3(0.0f, 1.0f, 0.0f));
+    }
+}

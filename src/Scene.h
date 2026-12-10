@@ -30,6 +30,15 @@ struct SceneObject
     float camPitch = 0.0f;
 };
 
+struct WindowSpec
+{
+    bool enabled = false;
+    float centerZ = 0.1f;
+    float width = 1.8f;
+    float bottomY = 1.0f;
+    float height = 1.4f;
+};
+
 struct Scene
 {
     std::string name;
@@ -49,12 +58,18 @@ struct Scene
     float cameraPitch = -3.0f;
 
     std::vector<SceneObject> objects;
-    
+
     glm::vec3 pointLightPos = glm::vec3(0.0f, 2.5f, 0.0f);
     glm::vec3 pointLightColor = glm::vec3(1.0f);
     glm::vec3 spotLightPos = glm::vec3(0.0f, 2.8f, 0.0f);
     glm::vec3 spotLightDir = glm::vec3(0.0f, -1.0f, 0.0f);
     glm::vec3 spotLightColor = glm::vec3(1.0f);
+
+    WindowSpec window;
+    std::string stalkerModel;
+    std::string windowWatcherModel;
+    std::string cutawayMonsterModel;
+    std::vector<glm::vec3> stalkerAnchors;
 };  
 
 // Both scenes use the same "house" theme but different rooms and

@@ -14,6 +14,7 @@
 #include <glm/gtc/matrix_transform.hpp>
 
 #include "Camera.h"
+#include "HorrorSystem.h"
 #include "Model.h"
 #include "Scene.h"
 #include "SceneRuntime.h"
@@ -62,7 +63,8 @@ bool g_pointOn = true;
 bool g_spotOn = true;
 int g_spotColor = 0;
 float g_pointBrightness = 1.0f;
-bool g_ePressed = false; 
+bool g_ePressed = false;
+bool g_hPressed = false;
 
 void framebufferSizeCallback(GLFWwindow*, int width, int height)
 {
@@ -113,6 +115,8 @@ void keyCallback(GLFWwindow*, int key, int, int action, int)
             g_pointBrightness -= 0.25f;
         if (key == GLFW_KEY_E)
             g_ePressed = true;
+        if (key == GLFW_KEY_H)
+            g_hPressed = true;
     }
     else if (action == GLFW_RELEASE)
     {
@@ -195,86 +199,135 @@ const char* viewModeName(ViewMode mode)
     return "Perspective";
 }
 
-void updateWindowTitle(GLFWwindow* window, const Scene& scene)
+void updateWindowTitle(GLFWwindow* window, const Scene& scene, bool horrorOn)
 {
+    const std::string horrorTag = horrorOn ? " [HORROR]" : "";
     const std::string title =
-        "Project 2 - Part 2 | " + scene.name + " [" + viewModeName(g_app.viewMode) + "]" +
-        " | WASD move, Arrows/Mouse look, T/F/R/P views, 1/2/Tab scene, Esc quit";
+        "Project 2 | " + scene.name + " [" + viewModeName(g_app.viewMode) + "]" + horrorTag +
+        " | WASD move, Arrows/Mouse look, T/F/R/P views, 1/2/Tab scene, E interact, H horror, Esc quit";
     glfwSetWindowTitle(window, title.c_str());
 }
 
 // Build view matrix based on active camera mode
-glm::mat4 computeViewMatrix(const Camera& camera, const Scene& scene, ViewMode mode)
+glm::mat4 computeViewMatrix(const Camera& camera,
+                            const Scene& scene,
+                            ViewMode mode,
+                            const HorrorSystem& horror,
+                            glm::vec3& outCameraPos)
 {
-    const glm::vec3 up(0.0f, 1.0f, 0.0f);
+    glm::vec3 up(0.0f, 1.0f, 0.0f);
     const glm::vec3 eye = g_app.playerPos + glm::vec3(0.0f, 1.50f, 0.0f);
+    const bool isCutaway = (mode == ViewMode::Top || mode == ViewMode::Front || mode == ViewMode::Side);
+    const glm::vec3 shake = horror.cameraShakeOffset(isCutaway);
+
+    glm::vec3 camPos(0.0f);
+    glm::vec3 target(0.0f);
 
     if (mode == ViewMode::FirstPerson)
-        return glm::lookAt(eye, eye + camera.front(), up);
-
-    if (mode == ViewMode::ThirdPerson)
     {
-        glm::vec3 camPos = eye - camera.front() * 2.2f + glm::vec3(0.0f, 0.25f, 0.0f);
-        camPos = glm::clamp(camPos, scene.boundsMin, scene.boundsMax);
-        return glm::lookAt(camPos, eye, up);
+        camPos = eye + shake;
+        target = eye + camera.front() + shake * 0.35f;
     }
-
-    if (mode == ViewMode::Top)
-        return glm::lookAt(glm::vec3(0.0f, 11.5f, 0.0f), glm::vec3(0.0f), glm::vec3(0.0f, 0.0f, -1.0f));
-
-    if (mode == ViewMode::Front)
+    else if (mode == ViewMode::ThirdPerson)
+    {
+        camPos = eye - camera.front() * 2.2f + glm::vec3(0.0f, 0.25f, 0.0f);
+        camPos = glm::clamp(camPos, scene.boundsMin, scene.boundsMax) + shake;
+        target = eye + shake * 0.25f;
+    }
+    else if (mode == ViewMode::Top)
+    {
+        camPos = glm::vec3(0.0f, 11.5f, 0.0f) + shake;
+        target = glm::vec3(0.0f);
+        up = glm::vec3(0.0f, 0.0f, -1.0f);
+    }
+    else if (mode == ViewMode::Front)
     {
         const float z = scene.floorSize.y * 0.5f + 10.5f;
-        return glm::lookAt(glm::vec3(0.0f, scene.wallHeight * 0.55f, z),
-                           glm::vec3(0.0f, scene.wallHeight * 0.45f, 0.0f), up);
+        camPos = glm::vec3(0.0f, scene.wallHeight * 0.55f, z) + shake;
+        target = glm::vec3(0.0f, scene.wallHeight * 0.45f, 0.0f);
+    }
+    else
+    {
+        const float x = scene.floorSize.x * 0.5f + 10.5f;
+        camPos = glm::vec3(x, scene.wallHeight * 0.55f, 0.0f) + shake;
+        target = glm::vec3(0.0f, scene.wallHeight * 0.45f, 0.0f);
     }
 
-    const float x = scene.floorSize.x * 0.5f + 10.5f;
-    return glm::lookAt(glm::vec3(x, scene.wallHeight * 0.55f, 0.0f),
-                       glm::vec3(0.0f, scene.wallHeight * 0.45f, 0.0f), up);
+    const float rollRad = horror.cameraRollRadians(isCutaway);
+    if (std::abs(rollRad) > 0.0001f)
+    {
+        const glm::vec3 viewForward = glm::normalize(target - camPos);
+        const glm::mat4 rollMat = glm::rotate(glm::mat4(1.0f), rollRad, viewForward);
+        up = glm::normalize(glm::vec3(rollMat * glm::vec4(up, 0.0f)));
+    }
+
+    outCameraPos = camPos;
+    return glm::lookAt(camPos, target, up);
 }
 
 void renderSceneFrame(Shader& shader,
                       const Camera& camera,
                       const SceneRuntime& scene,
                       const Model& playerModel,
+                      const HorrorSystem& horror,
                       int width,
                       int height,
                       const glm::vec3& lightDirection,
                       const glm::vec3& lightColor,
                       const glm::vec3& ambientColor)
 {
+    const bool isCutaway = (g_app.viewMode == ViewMode::Top ||
+                            g_app.viewMode == ViewMode::Front ||
+                            g_app.viewMode == ViewMode::Side);
+
+    glm::vec3 basePointColor = scene.definition().pointLightColor * g_pointBrightness;
+    if (!g_pointOn)
+        basePointColor = glm::vec3(0.0f);
+
+    glm::vec3 baseSpotColor = scene.definition().spotLightColor;
+    if (g_spotColor == 1)
+        baseSpotColor = glm::vec3(2.5f, 0.3f, 0.3f);
+    else if (g_spotColor == 2)
+        baseSpotColor = glm::vec3(0.3f, 0.5f, 2.5f);
+    if (!g_spotOn)
+        baseSpotColor = glm::vec3(0.0f);
+
+    const HorrorLights hl = horror.computeLights(
+        lightColor,
+        ambientColor,
+        basePointColor,
+        scene.definition().spotLightDir,
+        baseSpotColor,
+        isCutaway && scene.animObject == -1);
+
     glViewport(0, 0, width, height);
+    glClearColor(hl.clearColor.r, hl.clearColor.g, hl.clearColor.b, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
     shader.use();
+    glm::vec3 activeCamPos = camera.position;
     const glm::mat4 viewMat = (scene.animObject != -1)
                                   ? camera.view()
-                                  : computeViewMatrix(camera, scene.definition(), g_app.viewMode);
+                                  : computeViewMatrix(camera, scene.definition(), g_app.viewMode, horror, activeCamPos);
     shader.setMat4("uView", viewMat);
     shader.setMat4("uProjection",
                    camera.projection(static_cast<float>(width) /
                                      static_cast<float>(height)));
     shader.setVec3("uLightDirection", lightDirection);
-    shader.setVec3("uLightColor", lightColor);
-    shader.setVec3("uAmbientColor", ambientColor);
+    shader.setVec3("uLightColor", hl.dirColor);
+    shader.setVec3("uAmbientColor", hl.ambientColor);
     shader.setVec3("uPointLightPos", scene.definition().pointLightPos);
-    glm::vec3 pointColor = scene.definition().pointLightColor * g_pointBrightness;
-    if (!g_pointOn)
-        pointColor = glm::vec3(0.0f);
-    shader.setVec3("uPointLightColor", pointColor);
+    shader.setVec3("uPointLightColor", hl.pointColor);
     shader.setVec3("uSpotLightPos", scene.definition().spotLightPos);
-    shader.setVec3("uSpotLightDir", scene.definition().spotLightDir);
-    glm::vec3 spotColor = scene.definition().spotLightColor;
-    if (g_spotColor == 1)
-        spotColor = glm::vec3(2.5f, 0.3f, 0.3f);
-    else if (g_spotColor == 2)
-        spotColor = glm::vec3(0.3f, 0.5f, 2.5f);
-    if (!g_spotOn)
-        spotColor = glm::vec3(0.0f);
-    shader.setVec3("uSpotLightColor", spotColor);
+    shader.setVec3("uSpotLightDir", hl.spotDir);
+    shader.setVec3("uSpotLightColor", hl.spotColor);
+    shader.setVec3("uCameraPos", activeCamPos);
+    shader.setFloat("uFogDensity", hl.fogDensity);
+    shader.setVec3("uFogColor", hl.fogColor);
 
     scene.draw(shader,
+               horror,
+               g_app.playerPos,
                g_app.viewMode == ViewMode::Top,
                g_app.viewMode == ViewMode::Front,
                g_app.viewMode == ViewMode::Side);
@@ -432,12 +485,14 @@ int main(int argc, char** argv)
             }
         }
 
+        HorrorSystem horror;
+
         // Put player at the scene start position
         auto resetPlayerForScene = [&](const Scene& scene)
         {
             g_app.playerPos = glm::vec3(scene.cameraStart.x, 0.0f, scene.cameraStart.z);
             camera.reset(scene.cameraStart, scene.cameraYaw, scene.cameraPitch);
-            updateWindowTitle(window, scene);
+            updateWindowTitle(window, scene, horror.active);
         };
 
         resetPlayerForScene(scenes[g_app.activeScene]->definition());
@@ -467,13 +522,27 @@ int main(int argc, char** argv)
             if (g_app.sceneChanged)
             {
                 g_app.sceneChanged = false;
-                scenes[g_app.activeScene]->animObject = -1;
-                scenes[g_app.activeScene]->animTime = 0.0f;
+                for (auto& s : scenes)
+                {
+                    s->animObject = -1;
+                    s->animTime = 0.0f;
+                }
                 resetPlayerForScene(scenes[g_app.activeScene]->definition());
+                horror.onSceneChanged(g_app.activeScene,
+                                      g_app.playerPos,
+                                      camera.flatFront(),
+                                      scenes[g_app.activeScene]->definition());
             }
 
             SceneRuntime& current = *scenes[g_app.activeScene];
             const Scene& currentScene = current.definition();
+
+            if (g_hPressed)
+            {
+                g_hPressed = false;
+                horror.toggle(g_app.activeScene, g_app.playerPos, camera.flatFront(), currentScene);
+                updateWindowTitle(window, currentScene, horror.active);
+            }
 
             if (current.animObject == -1)
             {
@@ -487,10 +556,12 @@ int main(int argc, char** argv)
                     glfwSetWindowShouldClose(window, GLFW_TRUE);
             }
 
+            horror.update(deltaTime, g_app.activeScene, g_app.playerPos, camera.flatFront(), currentScene);
+
             if (g_app.viewChanged)
             {
                 g_app.viewChanged = false;
-                updateWindowTitle(window, currentScene);
+                updateWindowTitle(window, currentScene, horror.active);
             }
 
             if (g_ePressed)
@@ -570,7 +641,7 @@ int main(int argc, char** argv)
                 continue;
             }
 
-            renderSceneFrame(shader, camera, current, playerModel,
+            renderSceneFrame(shader, camera, current, playerModel, horror,
                              g_windowWidth, g_windowHeight,
                              lightDirection, lightColor, ambientColor);
 
