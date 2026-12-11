@@ -13,6 +13,7 @@
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 
+#include "AudioSystem.h"
 #include "Camera.h"
 #include "HorrorSystem.h"
 #include "Model.h"
@@ -53,6 +54,9 @@ struct AppState
     ViewMode viewMode = ViewMode::ThirdPerson;
     ViewMode lastPerspective = ViewMode::ThirdPerson;
     glm::vec3 playerPos = glm::vec3(0.0f);
+    float walkPhase = 0.0f;
+    bool isMoving = false;
+    bool hitBoundary = false;
 };
 
 InputState g_input;
@@ -65,6 +69,8 @@ int g_spotColor = 0;
 float g_pointBrightness = 1.0f;
 bool g_ePressed = false;
 bool g_hPressed = false;
+bool g_mPressed = false;
+bool g_lightKeyPressed = false;
 
 void framebufferSizeCallback(GLFWwindow*, int width, int height)
 {
@@ -100,23 +106,38 @@ void keyCallback(GLFWwindow*, int key, int, int action, int)
             g_app.viewChanged = true;
         }
         if (key == GLFW_KEY_L)
+        {
             g_pointOn = !g_pointOn;
+            g_lightKeyPressed = true;
+        }
         if (key == GLFW_KEY_K)
+        {
             g_spotOn = !g_spotOn;
+            g_lightKeyPressed = true;
+        }
         if (key == GLFW_KEY_C)
         {
             g_spotColor++;
             if (g_spotColor > 2)
                 g_spotColor = 0;
+            g_lightKeyPressed = true;
         }
         if (key == GLFW_KEY_EQUAL && g_pointBrightness < 3.0f)
+        {
             g_pointBrightness += 0.25f;
+            g_lightKeyPressed = true;
+        }
         if (key == GLFW_KEY_MINUS && g_pointBrightness > 0.0f)
+        {
             g_pointBrightness -= 0.25f;
+            g_lightKeyPressed = true;
+        }
         if (key == GLFW_KEY_E)
             g_ePressed = true;
         if (key == GLFW_KEY_H)
             g_hPressed = true;
+        if (key == GLFW_KEY_M)
+            g_mPressed = true;
     }
     else if (action == GLFW_RELEASE)
     {
@@ -199,12 +220,13 @@ const char* viewModeName(ViewMode mode)
     return "Perspective";
 }
 
-void updateWindowTitle(GLFWwindow* window, const Scene& scene, bool horrorOn)
+void updateWindowTitle(GLFWwindow* window, const Scene& scene, bool horrorOn, bool muted)
 {
     const std::string horrorTag = horrorOn ? " [HORROR]" : "";
+    const std::string muteTag = muted ? " [MUTED]" : "";
     const std::string title =
-        "Project 2 | " + scene.name + " [" + viewModeName(g_app.viewMode) + "]" + horrorTag +
-        " | WASD move, Arrows/Mouse look, T/F/R/P views, 1/2/Tab scene, E interact, H horror, Esc quit";
+        "Project 2 | " + scene.name + " [" + viewModeName(g_app.viewMode) + "]" + horrorTag + muteTag +
+        " | WASD move, T/F/R/P views, 1/2/Tab scene, E interact, H horror, M mute, Esc quit";
     glfwSetWindowTitle(window, title.c_str());
 }
 
@@ -334,8 +356,12 @@ void renderSceneFrame(Shader& shader,
 
     if (g_app.viewMode != ViewMode::FirstPerson)
     {
-        glm::mat4 playerMatrix = glm::translate(glm::mat4(1.0f), g_app.playerPos);
+        const float walkBobY = g_app.isMoving ? (0.045f * std::abs(std::sin(g_app.walkPhase))) : 0.0f;
+        const float walkSwayDeg = g_app.isMoving ? (3.2f * std::sin(g_app.walkPhase)) : 0.0f;
+        glm::mat4 playerMatrix = glm::translate(glm::mat4(1.0f), g_app.playerPos + glm::vec3(0.0f, walkBobY, 0.0f));
         playerMatrix = glm::rotate(playerMatrix, glm::radians(90.0f - camera.yaw), glm::vec3(0.0f, 1.0f, 0.0f));
+        if (std::abs(walkSwayDeg) > 0.01f)
+            playerMatrix = glm::rotate(playerMatrix, glm::radians(walkSwayDeg), glm::vec3(0.0f, 0.0f, 1.0f));
         playerMatrix = glm::scale(playerMatrix, glm::vec3(0.62f));
         playerModel.draw(shader, playerMatrix);
     }
@@ -370,12 +396,30 @@ void processInput(GLFWwindow* window,
     if (g_input.keys[GLFW_KEY_D]) movement += right;
     if (g_input.keys[GLFW_KEY_A]) movement -= right;
 
-    if (glm::length(movement) > 0.0001f)
-        g_app.playerPos += glm::normalize(movement) * camera.moveSpeed * deltaTime;
+    g_app.isMoving = false;
+    g_app.hitBoundary = false;
 
-    g_app.playerPos.x = std::clamp(g_app.playerPos.x, scene.boundsMin.x, scene.boundsMax.x);
+    if (glm::length(movement) > 0.0001f)
+    {
+        const glm::vec3 desired = g_app.playerPos + glm::normalize(movement) * camera.moveSpeed * deltaTime;
+        const float clampedX = std::clamp(desired.x, scene.boundsMin.x, scene.boundsMax.x);
+        const float clampedZ = std::clamp(desired.z, scene.boundsMin.z, scene.boundsMax.z);
+
+        if (std::abs(desired.x - clampedX) > 0.001f || std::abs(desired.z - clampedZ) > 0.001f)
+            g_app.hitBoundary = true;
+
+        const glm::vec3 actualDelta(clampedX - g_app.playerPos.x, 0.0f, clampedZ - g_app.playerPos.z);
+        if (glm::length(actualDelta) > 0.0005f)
+        {
+            g_app.isMoving = true;
+            g_app.walkPhase += deltaTime * 8.5f;
+        }
+
+        g_app.playerPos.x = clampedX;
+        g_app.playerPos.z = clampedZ;
+    }
+
     g_app.playerPos.y = 0.0f;
-    g_app.playerPos.z = std::clamp(g_app.playerPos.z, scene.boundsMin.z, scene.boundsMax.z);
 
     g_input.mouseDX = 0.0f;
     g_input.mouseDY = 0.0f;
@@ -485,6 +529,11 @@ int main(int argc, char** argv)
             }
         }
 
+        AudioSystem audio;
+        std::cout << "Initializing audio...\n";
+        audio.init(assetRoot);
+        std::cout << "\n";
+
         HorrorSystem horror;
 
         // Put player at the scene start position
@@ -492,7 +541,7 @@ int main(int argc, char** argv)
         {
             g_app.playerPos = glm::vec3(scene.cameraStart.x, 0.0f, scene.cameraStart.z);
             camera.reset(scene.cameraStart, scene.cameraYaw, scene.cameraPitch);
-            updateWindowTitle(window, scene, horror.active);
+            updateWindowTitle(window, scene, horror.active, audio.isMuted());
         };
 
         resetPlayerForScene(scenes[g_app.activeScene]->definition());
@@ -504,6 +553,9 @@ int main(int argc, char** argv)
         const glm::vec3 ambientColor = glm::vec3(0.12f, 0.12f, 0.14f);
 
         float lastFrame = static_cast<float>(glfwGetTime());
+        float footstepTimer = 0.0f;
+        float boundaryCooldown = 0.0f;
+        bool stepAlt = false;
         glm::vec3 savedPos(0.0f);
         float savedYaw = 0.0f;
         float savedPitch = 0.0f;
@@ -532,16 +584,32 @@ int main(int argc, char** argv)
                                       g_app.playerPos,
                                       camera.flatFront(),
                                       scenes[g_app.activeScene]->definition());
+                audio.playLightSwitch(0.72f, 0.65f);
             }
 
             SceneRuntime& current = *scenes[g_app.activeScene];
             const Scene& currentScene = current.definition();
 
+            if (g_mPressed)
+            {
+                g_mPressed = false;
+                audio.toggleMute();
+                updateWindowTitle(window, currentScene, horror.active, audio.isMuted());
+            }
+
+            if (g_lightKeyPressed)
+            {
+                g_lightKeyPressed = false;
+                audio.playLightSwitch(1.0f, 0.70f);
+            }
+
             if (g_hPressed)
             {
                 g_hPressed = false;
                 horror.toggle(g_app.activeScene, g_app.playerPos, camera.flatFront(), currentScene);
-                updateWindowTitle(window, currentScene, horror.active);
+                if (horror.active)
+                    audio.playTeleport(0.92f, 0.85f);
+                updateWindowTitle(window, currentScene, horror.active, audio.isMuted());
             }
 
             if (current.animObject == -1)
@@ -550,18 +618,62 @@ int main(int argc, char** argv)
             }
             else
             {
+                g_app.isMoving = false;
+                g_app.hitBoundary = false;
                 g_input.mouseDX = 0.0f;
                 g_input.mouseDY = 0.0f;
                 if (g_input.keys[GLFW_KEY_ESCAPE])
                     glfwSetWindowShouldClose(window, GLFW_TRUE);
             }
 
+            // Footstep and boundary bump audio cues.
+            if (boundaryCooldown > 0.0f)
+                boundaryCooldown = (std::max)(0.0f, boundaryCooldown - deltaTime);
+            if (g_app.hitBoundary && boundaryCooldown <= 0.0f)
+            {
+                audio.playGlassWipe(0.55f, 0.32f);
+                boundaryCooldown = 0.55f;
+            }
+
+            if (g_app.isMoving)
+            {
+                footstepTimer -= deltaTime;
+                if (footstepTimer <= 0.0f)
+                {
+                    stepAlt = !stepAlt;
+                    audio.playFootstep(stepAlt ? 0.94f : 1.07f);
+                    footstepTimer = 0.42f;
+                }
+            }
+            else
+            {
+                footstepTimer = 0.08f;
+            }
+
             horror.update(deltaTime, g_app.activeScene, g_app.playerPos, camera.flatFront(), currentScene);
+
+            if (horror.justTeleported)
+                audio.playTeleport(1.08f, 0.95f);
+            if (horror.justGlassCreepCue)
+            {
+                const float pitch = 0.90f + 0.18f * (0.5f + 0.5f * std::sin(horror.time * 3.1f));
+                audio.playGlassWipe(pitch, 0.88f);
+            }
+
+            bool nearWindow = false;
+            if (currentScene.window.enabled)
+            {
+                const glm::vec2 winXZ(-currentScene.floorSize.x * 0.5f, currentScene.window.centerZ);
+                const glm::vec2 playerXZ(g_app.playerPos.x, g_app.playerPos.z);
+                nearWindow = glm::length(winXZ - playerXZ) < 3.4f;
+            }
+            audio.updateHorrorAudio(horror.active, horror.blend, horror.dread, nearWindow);
 
             if (g_app.viewChanged)
             {
                 g_app.viewChanged = false;
-                updateWindowTitle(window, currentScene, horror.active);
+                audio.playLightSwitch(1.38f, 0.42f);
+                updateWindowTitle(window, currentScene, horror.active, audio.isMuted());
             }
 
             if (g_ePressed)
@@ -590,6 +702,7 @@ int main(int argc, char** argv)
                         if (angle < 30.0f)
                         {
                             std::cout << "Interacting with " << obj.name << "\n";
+                            audio.playTeleport(0.76f, 0.48f);
                             current.animObject = i;
                             current.animTime = 0.0f;
                             savedPos = eyePos;

@@ -14,6 +14,8 @@ struct Vertex
     glm::vec3 position;
     glm::vec3 normal;
     glm::vec2 texCoord;
+    glm::ivec4 boneIds = glm::ivec4(-1);
+    glm::vec4 boneWeights = glm::vec4(0.0f);
 };
 
 enum class MaterialMode : int

@@ -9,6 +9,7 @@
 #include "Model.h"
 #include "Scene.h"
 #include "Shader.h"
+#include "SkeletalAnimator.h"
 #include "Texture.h"
 
 // Owns the GPU resources for one scene: floor, four walls, and every
@@ -54,4 +55,8 @@ private:
     std::unique_ptr<Model> m_stalkerModel;
     std::unique_ptr<Model> m_windowWatcherModel;
     std::unique_ptr<Model> m_cutawayMonsterModel;
+    std::unique_ptr<SkeletalAnimator> m_stalkerAnim;
+    std::unique_ptr<SkeletalAnimator> m_windowWatcherAnim;
+    std::unique_ptr<SkeletalAnimator> m_cutawayMonsterAnim;
+    mutable std::vector<glm::mat4> m_boneCache;
 };

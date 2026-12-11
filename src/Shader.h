@@ -23,6 +23,7 @@ public:
     void setVec3(const std::string& name, const glm::vec3& value) const;
     void setMat3(const std::string& name, const glm::mat3& value) const;
     void setMat4(const std::string& name, const glm::mat4& value) const;
+    void setMat4Array(const std::string& name, const glm::mat4* values, int count) const;
 
     GLuint id() const { return m_id; }
 

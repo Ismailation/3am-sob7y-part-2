@@ -6,6 +6,19 @@
 
 #include <glm/gtc/matrix_transform.hpp>
 
+namespace
+{
+constexpr float kWatcherHideDist = 3.2f;
+constexpr float kWatcherReappearDist = 4.2f;
+constexpr float kWatcherInitialCueDelay = 1.4f;
+
+float windowHorizontalDistance(const glm::vec3& playerPos, const Scene& scene)
+{
+    const float wallX = -scene.floorSize.x * 0.5f;
+    return glm::length(glm::vec2(playerPos.x - wallX, playerPos.z - scene.window.centerZ));
+}
+} /* namespace*/
+
 void HorrorSystem::toggle(int activeScene,
                           const glm::vec3& playerPos,
                           const glm::vec3& playerForward,
@@ -24,11 +37,12 @@ void HorrorSystem::toggle(int activeScene,
         lightningFlash = 0.0f;
         m_teleportCooldown = 1.8f;
         m_stalkerStareTime = 0.0f;
-        m_watcherStareTime = 0.0f;
-        m_watcherDuckTimer = 0.0f;
         watcherCreep = 0.0f;
-        watcherDuckAmount = 0.0f;
+        watcherVisible = !scene.window.enabled || (windowHorizontalDistance(playerPos, scene) >= kWatcherHideDist);
         m_nextLightningTime = 5.5f;
+        m_nextGlassCueTime = kWatcherInitialCueDelay;
+        justTeleported = false;
+        justGlassCreepCue = false;
         pickStalkerAnchor(activeScene, playerPos, playerForward, scene, false);
     }
     else
@@ -42,10 +56,11 @@ void HorrorSystem::toggle(int activeScene,
         lightningFlash = 0.0f;
         m_teleportCooldown = 0.0f;
         m_stalkerStareTime = 0.0f;
-        m_watcherStareTime = 0.0f;
-        m_watcherDuckTimer = 0.0f;
         watcherCreep = 0.0f;
-        watcherDuckAmount = 0.0f;
+        watcherVisible = true;
+        m_nextGlassCueTime = kWatcherInitialCueDelay;
+        justTeleported = false;
+        justGlassCreepCue = false;
     }
 }
 
@@ -59,10 +74,9 @@ void HorrorSystem::onSceneChanged(int newScene,
 
     m_teleportCooldown = 1.5f;
     m_stalkerStareTime = 0.0f;
-    m_watcherStareTime = 0.0f;
-    m_watcherDuckTimer = 0.0f;
     watcherCreep = 0.0f;
-    watcherDuckAmount = 0.0f;
+    watcherVisible = !scene.window.enabled || (windowHorizontalDistance(playerPos, scene) >= kWatcherHideDist);
+    m_nextGlassCueTime = kWatcherInitialCueDelay;
     pickStalkerAnchor(newScene, playerPos, playerForward, scene, false);
 }
 
@@ -72,6 +86,9 @@ void HorrorSystem::update(float deltaTime,
                           const glm::vec3& playerForward,
                           const Scene& scene)
 {
+    justTeleported = false;
+    justGlassCreepCue = false;
+
     if (!active)
     {
         blend = 0.0f;
@@ -116,7 +133,7 @@ void HorrorSystem::update(float deltaTime,
         glm::vec3 toCenter = -stalkerPos;
         toCenter.y = 0.0f;
         if (glm::length(toCenter) > 0.001f)
-            stalkerYawDeg = glm::degrees(std::atan2(-toCenter.z, toCenter.x));
+            stalkerYawDeg = glm::degrees(std::atan2(toCenter.x, toCenter.z));
 
         glm::vec3 toPlayer = playerPos - stalkerPos;
         toPlayer.y = 0.0f;
@@ -151,6 +168,7 @@ void HorrorSystem::update(float deltaTime,
             joltTimer = 0.28f;
             m_teleportCooldown = 2.2f;
             m_stalkerStareTime = 0.0f;
+            justTeleported = true;
             std::cout << "[Horror] Stalker teleported!\n";
         }
     }
@@ -159,42 +177,45 @@ void HorrorSystem::update(float deltaTime,
         dread = 0.0f;
     }
 
-    // Window Watcher creep & duck behavior (when the active room has a window).
+    // Window Watcher: disappears when the player gets close, and makes sounds
+    // while the player is in the farther half of the room (opposite the window).
     if (scene.window.enabled)
     {
-        if (m_watcherDuckTimer > 0.0f)
-        {
-            m_watcherDuckTimer = std::max(0.0f, m_watcherDuckTimer - deltaTime);
-            watcherDuckAmount = std::min(1.0f, watcherDuckAmount + deltaTime * 4.5f);
-            watcherCreep = std::max(0.0f, watcherCreep - deltaTime * 0.8f);
-        }
-        else
-        {
-            watcherDuckAmount = std::max(0.0f, watcherDuckAmount - deltaTime * 1.4f);
-            watcherCreep = std::min(1.0f, watcherCreep + deltaTime * 0.08f);
+        const float winDist = windowHorizontalDistance(playerPos, scene);
 
-            const glm::vec3 windowWorld(-scene.floorSize.x * 0.5f, 0.0f, scene.window.centerZ);
-            const glm::vec3 toWin = windowWorld - glm::vec3(playerPos.x, 0.0f, playerPos.z);
-            const float winDist = glm::length(toWin);
-            if (winDist < 2.4f && winDist > 0.01f)
+        if (watcherVisible)
+        {
+            if (winDist < kWatcherHideDist)
             {
-                const float lookDot = glm::dot(playerForward, glm::normalize(toWin));
-                if (lookDot > 0.72f)
-                    m_watcherStareTime += deltaTime;
-                else
-                    m_watcherStareTime = std::max(0.0f, m_watcherStareTime - deltaTime);
-
-                if (m_watcherStareTime > 0.85f)
-                {
-                    m_watcherDuckTimer = 6.5f;
-                    m_watcherStareTime = 0.0f;
-                    joltTimer = std::max(joltTimer, 0.14f);
-                }
+                watcherVisible = false;
+                watcherCreep = 0.0f;
+                std::cout << "[Horror] Window Watcher disappeared!\n";
             }
             else
             {
-                m_watcherStareTime = std::max(0.0f, m_watcherStareTime - deltaTime);
+                watcherCreep = std::min(1.0f, watcherCreep + deltaTime * 0.08f);
             }
+        }
+        else if (winDist > kWatcherReappearDist)
+        {
+            watcherVisible = true;
+            watcherCreep = 0.0f;
+        }
+
+        // Window is on the -X wall; X >= 0 is the farther half of the room.
+        const bool inFartherHalf = (playerPos.x >= 0.0f);
+        if (watcherVisible && inFartherHalf)
+        {
+            m_nextGlassCueTime -= deltaTime;
+            if (m_nextGlassCueTime <= 0.0f)
+            {
+                justGlassCreepCue = true;
+                m_nextGlassCueTime = 4.2f + 2.3f * (0.5f + 0.5f * std::sin(time * 1.73f));
+            }
+        }
+        else
+        {
+            m_nextGlassCueTime = kWatcherInitialCueDelay;
         }
     }
 }
@@ -249,7 +270,7 @@ void HorrorSystem::pickStalkerAnchor(int sceneIndex,
     glm::vec3 toCenter = -stalkerPos;
     toCenter.y = 0.0f;
     if (glm::length(toCenter) > 0.001f)
-        stalkerYawDeg = glm::degrees(std::atan2(-toCenter.z, toCenter.x));
+        stalkerYawDeg = glm::degrees(std::atan2(toCenter.x, toCenter.z));
 }
 
 glm::vec3 HorrorSystem::cameraShakeOffset(bool isCutawayView) const

@@ -74,8 +74,11 @@ std::vector<Scene> createScenes()
 
     livingRoom.window = {true, 0.10f, 1.80f, 1.00f, 1.40f};
     livingRoom.stalkerModel = "models/horror/Character_Monster_04.fbx";
+    livingRoom.stalkerAnim = "animations/Old Man Idle.fbx";
     livingRoom.windowWatcherModel = "models/horror/Character_Monster.fbx";
+    livingRoom.windowWatcherAnim = "animations/Old Man Idle.fbx";
     livingRoom.cutawayMonsterModel = "models/horror/Character_Killer_01.fbx";
+    livingRoom.cutawayMonsterAnim = "animations/Running Crawl.fbx";
     livingRoom.stalkerAnchors = {
         {-3.60f, 0.0f, -0.50f},
         { 4.50f, 0.0f, -3.50f},
@@ -144,8 +147,11 @@ std::vector<Scene> createScenes()
 
     bedroom.window.enabled = false;
     bedroom.stalkerModel = "models/horror/Character_Monster_03.fbx";
+    bedroom.stalkerAnim = "animations/Old Man Idle.fbx";
     bedroom.windowWatcherModel = "";
+    bedroom.windowWatcherAnim = "";
     bedroom.cutawayMonsterModel = "models/horror/Character_Killer_07.fbx";
+    bedroom.cutawayMonsterAnim = "animations/Zombie Crawl.fbx";
     bedroom.stalkerAnchors = {
         {-4.00f, 0.0f,  0.50f},
         { 3.40f, 0.0f, -3.00f},

@@ -57,6 +57,7 @@ target_include_directories(glad PUBLIC external/glad/include)
 
 add_executable(Project2
     src/main.cpp
+    src/AudioSystem.cpp
     src/Camera.cpp
     src/HorrorSystem.cpp
     src/Mesh.cpp
@@ -65,6 +66,7 @@ add_executable(Project2
     src/Scene.cpp
     src/SceneRuntime.cpp
     src/Shader.cpp
+    src/SkeletalAnimator.cpp
     src/Texture.cpp
 )
 

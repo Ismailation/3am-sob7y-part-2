@@ -100,6 +100,13 @@ void Shader::setMat4(const std::string& name, const glm::mat4& value) const
     glUniformMatrix4fv(glGetUniformLocation(m_id, name.c_str()), 1, GL_FALSE, glm::value_ptr(value));
 }
 
+void Shader::setMat4Array(const std::string& name, const glm::mat4* values, int count) const
+{
+    if (!values || count <= 0)
+        return;
+    glUniformMatrix4fv(glGetUniformLocation(m_id, name.c_str()), count, GL_FALSE, glm::value_ptr(values[0]));
+}
+
 GLuint Shader::compile(GLenum type, const std::string& source, const std::string& path)
 {
     const GLuint shader = glCreateShader(type);

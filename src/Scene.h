@@ -67,8 +67,11 @@ struct Scene
 
     WindowSpec window;
     std::string stalkerModel;
+    std::string stalkerAnim;
     std::string windowWatcherModel;
+    std::string windowWatcherAnim;
     std::string cutawayMonsterModel;
+    std::string cutawayMonsterAnim;
     std::vector<glm::vec3> stalkerAnchors;
 };  
 

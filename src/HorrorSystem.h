@@ -32,7 +32,11 @@ public:
     glm::vec3 stalkerPos = glm::vec3(0.0f);
     float stalkerYawDeg = 0.0f;
     float watcherCreep = 0.0f;
-    float watcherDuckAmount = 0.0f;
+    bool watcherVisible = true;
+
+    // One-frame event flags consumed by AudioSystem in main.cpp.
+    bool justTeleported = false;
+    bool justGlassCreepCue = false;
 
     void toggle(int activeScene,
                 const glm::vec3& playerPos,
@@ -74,7 +78,6 @@ private:
     int m_anchorIndex[2] = {-1, -1};
     float m_teleportCooldown = 0.0f;
     float m_stalkerStareTime = 0.0f;
-    float m_watcherStareTime = 0.0f;
-    float m_watcherDuckTimer = 0.0f;
     float m_nextLightningTime = 6.5f;
+    float m_nextGlassCueTime = 1.4f;
 };
