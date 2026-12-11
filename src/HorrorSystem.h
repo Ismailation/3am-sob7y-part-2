@@ -6,31 +6,29 @@
 
 #include "Scene.h"
 
-// =========================================================================
-// SETTINGS EL HORROR MODE - 3adel ay 7aga mn hena b sohola
-// =========================================================================
+/* settings el horror mode kolha hena 3shan t3dlha b sohola */
 struct HorrorSettings
 {
-    // --- el fog (el dabab) ---
-    bool enableFog = true;               // 5aleeh false law 3ayez tsheel el fog 5ales
-    float fogDensity = 0.145f;           // kethafet el fog gowa el oda
-    float fogDensityCutaway = 0.028f;    // kethafet el fog f Top / Front / Side views
+    /* el fog - 5aleeh false law 3ayez tsheelo */
+    bool enableFog = true;
+    float fogDensity = 0.145f;
+    float fogDensityCutaway = 0.028f;
     glm::vec3 fogColor = glm::vec3(0.018f, 0.016f, 0.026f);
 
-    // --- el anwar (flickering lights w lightning) ---
-    bool enableLightFlicker = true;      // 5aleeh false law 3ayez el noor yeb2a sabet
-    bool enableSpotlightSweep = true;    // 5aleeh false law 3ayez el spotlight mayet7rksh
-    bool enableLightning = true;         // el bar2 elly barra el shebak
+    /* el anwar - flicker w spotlight w bar2 */
+    bool enableLightFlicker = true;
+    bool enableSpotlightSweep = true;
+    bool enableLightning = true;
 
-    // --- el Stalker (el wa7sh elly gowa el oda) ---
-    float stalkerTeleportDist = 2.75f;   // by-teleport law orabt meno a2al mn keda
-    float stalkerStareTime = 1.75f;      // aw law basetlo keteer mn oreyeb
+    /* el stalker elly gowa el oda */
+    float stalkerTeleportDist = 2.75f;
+    float stalkerStareTime = 1.75f;
 
-    // --- el Window Watcher (el wa7sh elly barra el shebak) ---
-    float watcherHideDist = 3.2f;        // by5tefy lma t2rb mn el shebak
-    float watcherReappearDist = 4.2f;    // byerga3 lma teb3ed 3n el shebak
+    /* el wa7sh elly barra el shebak */
+    float watcherHideDist = 3.2f;
+    float watcherReappearDist = 4.2f;
     float watcherInitialSoundDelay = 1.4f;
-    float watcherSoundMinGap = 4.2f;     // a2al wa2t ben aswat el azaz f el nos el b3eed
+    float watcherSoundMinGap = 4.2f;
     float watcherSoundExtraGap = 2.3f;
 };
 
@@ -52,20 +50,19 @@ public:
     HorrorSettings settings;
 
     bool active = false;
-    float blend = 0.0f;          // 0 = 3ady, 1 = horror mode kamel
+    float blend = 0.0f;
     float time = 0.0f;
-    float dread = 0.0f;          // kol ma t2rb mn el stalker el ra3sha btzid
-    float blackoutTimer = 0.0f;  // el noor bytfy lahza lma el stalker y-teleport
-    float joltTimer = 0.0f;      // hazza sare3a lel camera
+    float dread = 0.0f;
+    float blackoutTimer = 0.0f;
+    float joltTimer = 0.0f;
     float lightningFlash = 0.0f;
 
-    // makan el stalker w 7alet el wa7sh elly barra el shebak
     glm::vec3 stalkerPos = glm::vec3(0.0f);
     float stalkerYawDeg = 0.0f;
     float watcherCreep = 0.0f;
     bool watcherVisible = true;
 
-    // flags bt-triger el aswat f main.cpp lma 7aga te7sal
+    /* flags bttb3at le main.cpp 3shan tshaghal el aswat */
     bool justTeleported = false;
     bool justGlassCreepCue = false;
 
@@ -95,7 +92,7 @@ public:
                                const glm::vec3& baseSpotColor,
                                bool isCutawayView) const;
 
-    // 7araket el 3afsh elly bt7sal lo7dha f el horror mode
+    /* 7araket el 3afsh lo7dha f el horror mode */
     void applyObjectTransform(const std::string& objectName,
                               glm::mat4& model,
                               glm::vec3& tint) const;

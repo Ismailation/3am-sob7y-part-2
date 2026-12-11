@@ -27,7 +27,7 @@ struct BoneChannel
     std::vector<QuatKey> rotations;
 };
 
-// by7amel el animation mn Mixamo .fbx w by7sb el bone matrices kol frame
+/* by7amel el animation mn Mixamo fbx w by7sb el bone matrices kol frame */
 class SkeletalAnimator
 {
 public:
@@ -36,7 +36,6 @@ public:
 
     bool valid() const { return m_duration > 0.0f && !m_channels.empty(); }
 
-    // bnadeeha kol frame bel wa2t (seconds) 3shan tedeena matrices el 3adm
     void evaluate(const Model& model,
                   float timeSeconds,
                   std::vector<glm::mat4>& outMatrices) const;

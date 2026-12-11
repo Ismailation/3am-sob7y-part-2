@@ -8,13 +8,13 @@
 
 namespace
 {
-// by7sb el masafa 3la el ard (X, Z) ben el player w el shebak
+/* masafa 3la el ard ben el player w el shebak */
 float distToWindow(const glm::vec3& playerPos, const Scene& scene)
 {
     float wallX = -scene.floorSize.x * 0.5f;
     return glm::length(glm::vec2(playerPos.x - wallX, playerPos.z - scene.window.centerZ));
 }
-} // namespace
+}
 
 void HorrorSystem::toggle(int activeScene,
                           const glm::vec3& playerPos,
@@ -114,7 +114,6 @@ void HorrorSystem::updateLightning(float dt)
         return;
     }
 
-    // kol kam sanya by7sal flash bar2 saree3
     m_nextLightningTime -= dt;
     if (m_nextLightningTime <= 0.0f)
     {
@@ -145,7 +144,7 @@ void HorrorSystem::updateStalker(float dt,
 
     stalkerPos = scene.stalkerAnchors[m_anchorIndex[idx]];
 
-    // el stalker dayman bases le nos el oda
+    /* el stalker dayman bases le nos el oda */
     glm::vec3 toCenter(-stalkerPos.x, 0.0f, -stalkerPos.z);
     if (glm::length(toCenter) > 0.001f)
         stalkerYawDeg = glm::degrees(std::atan2(toCenter.x, toCenter.z));
@@ -154,7 +153,6 @@ void HorrorSystem::updateStalker(float dt,
     float dist = glm::length(diff);
     dread = glm::clamp((5.2f - dist) / 2.6f, 0.0f, 1.0f);
 
-    // shof el player bases direct lel stalker wala la2
     if (dist > 0.01f && dist < 5.0f)
     {
         glm::vec3 toStalker = glm::normalize(glm::vec3(stalkerPos.x - playerPos.x, 0.0f, stalkerPos.z - playerPos.z));
@@ -168,7 +166,7 @@ void HorrorSystem::updateStalker(float dt,
         m_stalkerStareTime = 0.0f;
     }
 
-    // y-teleport law el player orab meno aw baselo keteer
+    /* y-teleport law orabt meno aw basetlo keteer */
     bool tooClose = (dist < settings.stalkerTeleportDist);
     bool staredLong = (m_stalkerStareTime > settings.stalkerStareTime && dist < 4.5f);
     if ((tooClose || staredLong) && m_teleportCooldown <= 0.0f)
@@ -192,7 +190,7 @@ void HorrorSystem::updateWindowWatcher(float dt,
 
     float winDist = distToWindow(playerPos, scene);
 
-    // law orabt mn el shebak el wa7sh by5tefy, w byerga3 lma teb3ed
+    /* by5tefy lma t2rb mn el shebak w byerga3 lma teb3ed */
     if (watcherVisible)
     {
         if (winDist < settings.watcherHideDist)
@@ -212,7 +210,7 @@ void HorrorSystem::updateWindowWatcher(float dt,
         watcherCreep = 0.0f;
     }
 
-    // el shebak 3la el 7eta el shmal (-X), fa X >= 0 dah el nos el b3eed mn el oda
+    /* X >= 0 dah el nos el b3eed mn el oda (el shebak 3la el shmal -X) */
     bool inFartherHalf = (playerPos.x >= 0.0f);
     if (watcherVisible && inFartherHalf)
     {
@@ -226,7 +224,6 @@ void HorrorSystem::updateWindowWatcher(float dt,
     }
     else
     {
-        // f el nos el oreyeb yeb2a saket 5ales
         m_nextGlassCueTime = settings.watcherInitialSoundDelay;
     }
 }
@@ -247,7 +244,7 @@ void HorrorSystem::pickStalkerAnchor(int sceneIndex,
     int bestIndex = 0;
     float bestScore = -1e9f;
 
-    // bne5tar ab3ad makan (w yefdal wara dahr el player lma y-teleport)
+    /* bne5tar ab3ad makan w yefdal wara dahr el player */
     for (int i = 0; i < count; i++)
     {
         if (i == current && count > 1)
@@ -288,7 +285,6 @@ glm::vec3 HorrorSystem::cameraShakeOffset(bool isCutawayView) const
     if (blend <= 0.001f)
         return glm::vec3(0.0f);
 
-    // ra3shet el camera btzed kol ma t2rb mn el stalker
     float baseAmp = (0.012f + 0.026f * dread) * blend;
     float joltAmp = (joltTimer > 0.0f) ? (0.085f * (joltTimer / 0.28f)) : 0.0f;
     float amp = (baseAmp + joltAmp) * (isCutawayView ? 0.55f : 1.0f);
@@ -333,13 +329,13 @@ HorrorLights HorrorSystem::computeLights(const glm::vec3& baseDirColor,
 
     float b = blend;
 
-    // 1) el noor el 3am bydalem w yeb2a azra2 zay noor el amar (+ flash el bar2)
+    /* el noor el 3am bydalem + flash el bar2 */
     glm::vec3 horrorDir = glm::vec3(0.11f, 0.13f, 0.20f) + glm::vec3(0.90f, 0.95f, 1.15f) * lightningFlash;
     glm::vec3 horrorAmbient = glm::vec3(0.028f, 0.025f, 0.038f) + glm::vec3(0.14f, 0.16f, 0.22f) * lightningFlash;
     out.dirColor = glm::mix(baseDirColor, horrorDir, b);
     out.ambientColor = glm::mix(baseAmbient, horrorAmbient, b);
 
-    // 2) el point light (el lamba) bt3ml flicker (3adel enableLightFlicker mn HorrorSettings)
+    /* el point light bt3ml flicker */
     float flicker = 1.0f;
     if (settings.enableLightFlicker)
     {
@@ -349,12 +345,12 @@ HorrorLights HorrorSystem::computeLights(const glm::vec3& baseDirColor,
                      0.15f * std::cos(time * 47.1f);
         flicker = glm::clamp(wave, 0.08f, 1.35f);
         if (std::sin(time * 5.7f) > 0.93f)
-            flicker *= 0.12f; // el lamba btfsl sanya faga2a
+            flicker *= 0.12f;
     }
     glm::vec3 horrorPoint = basePointColor * glm::vec3(1.15f, 0.34f, 0.20f) * flicker;
     out.pointColor = glm::mix(basePointColor, horrorPoint, b);
 
-    // 3) el spotlight bylef f el oda w lonoh byet8ayar ben azra2 w a7mar
+    /* el spotlight bylef w lonoh byet8ayar ben azra2 w a7mar */
     if (settings.enableSpotlightSweep)
     {
         float sweepSpeed = 0.85f + 0.55f * dread;
@@ -374,7 +370,7 @@ HorrorLights HorrorSystem::computeLights(const glm::vec3& baseDirColor,
                                : glm::vec3(0.0f);
     out.spotColor = glm::mix(baseSpotColor, horrorSpot, b);
 
-    // 4) el noor bytfy lahza lma el stalker y-teleport
+    /* el noor bytfy lahza lma el stalker y-teleport */
     if (blackoutTimer > 0.0f)
     {
         out.pointColor *= 0.05f;
@@ -382,7 +378,7 @@ HorrorLights HorrorSystem::computeLights(const glm::vec3& baseDirColor,
         out.dirColor *= 0.25f;
     }
 
-    // 5) el fog (el dabab) - 3adel enableFog aw fogDensity f HorrorSettings
+    /* el fog bta3 el horror */
     out.fogColor = settings.fogColor + glm::vec3(0.06f, 0.07f, 0.10f) * lightningFlash;
     if (settings.enableFog)
         out.fogDensity = (isCutawayView ? settings.fogDensityCutaway : settings.fogDensity) * b;
@@ -402,7 +398,7 @@ void HorrorSystem::applyObjectTransform(const std::string& objectName,
 
     float b = blend;
 
-    // 7araket el 3afsh el makhfeya f el horror mode (law 3ayez tzawed 7aga, 7ot else if b esm el object)
+    /* 7araket el 3afsh lo7dha f el horror mode */
     if (objectName == "Chandelier")
     {
         model = glm::rotate(model, glm::radians(10.0f * std::sin(time * 1.35f) * b), glm::vec3(1.0f, 0.0f, 0.0f));

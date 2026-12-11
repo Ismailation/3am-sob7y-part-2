@@ -626,13 +626,12 @@ int main(int argc, char** argv)
                     glfwSetWindowShouldClose(window, GLFW_TRUE);
             }
 
-            // sot el mashy w el khabta f el 7eta (boundary)
+            /* sot el mashy w el khabta f el 7eta */
             if (boundaryCooldown > 0.0f)
                 boundaryCooldown = std::max(0.0f, boundaryCooldown - deltaTime);
             if (g_app.hitBoundary && boundaryCooldown <= 0.0f)
             {
-                // law zawedt sot "wall_bump" f AudioSystem.cpp, shagh'alo hena:
-                // audio.play("wall_bump", 0.50f, 1.0f);
+                /* law zawedt sot "wall_bump" f AudioSystem.cpp shagh'alo hena: audio.play("wall_bump", 0.50f, 1.0f); */
                 audio.play("footstep", 0.30f, 0.55f);
                 boundaryCooldown = 0.55f;
             }
@@ -654,7 +653,7 @@ int main(int argc, char** argv)
 
             horror.update(deltaTime, g_app.activeScene, g_app.playerPos, camera.flatFront(), currentScene);
 
-            // aswat el horror mode (el stalker w el wa7sh elly barra el shebak)
+            /* aswat el horror mode (el stalker w el wa7sh elly barra el shebak) */
             if (horror.active && horror.justTeleported)
                 audio.play("teleport", 0.95f, 1.08f);
             if (horror.active && horror.justGlassCreepCue)
@@ -705,8 +704,7 @@ int main(int argc, char** argv)
                         if (angle < 30.0f)
                         {
                             std::cout << "Interacting with " << obj.name << "\n";
-                            // law zawedt sot "interact" f AudioSystem.cpp, shagh'alo hena badal "teleport":
-                            // audio.play("interact", 0.75f, 1.0f);
+                            /* law zawedt sot "interact" f AudioSystem.cpp shagh'alo hena: audio.play("interact", 0.75f, 1.0f); */
                             audio.play("teleport", 0.48f, 0.76f);
                             current.animObject = i;
                             current.animTime = 0.0f;

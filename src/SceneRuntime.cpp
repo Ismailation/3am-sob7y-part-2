@@ -106,7 +106,7 @@ SceneRuntime::SceneRuntime(const Scene& scene, const fs::path& assetRoot)
     m_windowWatcherAnim = loadAnim(scene.windowWatcherAnim);
     m_cutawayMonsterAnim = loadAnim(scene.cutawayMonsterAnim);
 
-    // ta7meel ay extraMonsters zawedthom f Scene.cpp
+    /* ta7meel ay extraMonsters zawedthom f Scene.cpp */
     for (const ExtraMonster& em : scene.extraMonsters)
     {
         if (em.modelFile.empty())
@@ -148,19 +148,18 @@ void SceneRuntime::drawLeftWallWithWindow(Shader& shader,
         mesh.draw(shader, mat, glm::vec2(segW / 2.5f, segH / 2.5f), tint);
     };
 
-    // Four seamless wall panels surrounding the rectangular window opening.
+    /* el 7eta 7awalen fat7et el shebak */
     drawLeftPanel(m_wallMesh, wallX, -halfD, z0, 0.0f, height, white);
     drawLeftPanel(m_wallMesh, wallX, z1, halfD, 0.0f, height, white);
     drawLeftPanel(m_wallMesh, wallX, z0, z1, 0.0f, y0, white);
     drawLeftPanel(m_wallMesh, wallX, z0, z1, y1, height, white);
 
-    // Dark night-sky enclosure outside the window so peering out shows moody darkness.
+    /* el sama el dalma barra el shebak */
     const float extX = wallX - 2.4f;
     const float skyBoost = 1.0f + 4.0f * horror.lightningFlash;
     const glm::vec3 skyTint = glm::vec3(0.018f, 0.024f, 0.055f) * skyBoost;
     drawLeftPanel(m_nightBackdropMesh, extX, z0 - 2.0f, z1 + 2.0f, -0.5f, height + 0.8f, skyTint);
 
-    // Side/top/bottom dark return panels outside the window cutout.
     const glm::mat4 backExt =
         glm::translate(identity, glm::vec3((wallX + extX) * 0.5f, height * 0.5f, z0 - 1.8f)) *
         glm::scale(identity, glm::vec3(wallX - extX, height + 1.0f, 1.0f));
@@ -172,7 +171,7 @@ void SceneRuntime::drawLeftWallWithWindow(Shader& shader,
         glm::scale(identity, glm::vec3(wallX - extX, height + 1.0f, 1.0f));
     m_nightBackdropMesh.draw(shader, frontExt, glm::vec2(1.0f), skyTint);
 
-    // Wooden window frame & center cross-mullions.
+    /* el etar el khashab bta3 el shebak */
     const float frameX = wallX + 0.015f;
     const float bar = 0.07f;
     const float mullion = 0.035f;
@@ -186,7 +185,7 @@ void SceneRuntime::drawLeftWallWithWindow(Shader& shader,
     drawLeftPanel(m_frameMesh, frameX, z0, z1,
                   (y0 + y1) * 0.5f - mullion * 0.5f, (y0 + y1) * 0.5f + mullion * 0.5f, woodTint);
 
-    // el wa7sh elly barra el shebak (byban f el horror mode tol ma enta b3eed 3n el shebak)
+    /* el wa7sh elly barra el shebak */
     if (horror.active && horror.watcherVisible && m_windowWatcherModel)
     {
         float watcherX = wallX - 0.72f + 0.34f * horror.watcherCreep;
@@ -214,7 +213,7 @@ void SceneRuntime::drawLeftWallWithWindow(Shader& shader,
         m_windowWatcherModel->draw(shader, watcherMat, watcherTint, bones);
     }
 
-    // Translucent windowpane glass drawn last (with depth writes off) so the Watcher shows through.
+    /* el azaz bta3 el shebak */
     glDepthMask(GL_FALSE);
     drawLeftPanel(m_glassMesh, wallX + 0.008f, z0, z1, y0, y1, glm::vec3(-1.0f));
     glDepthMask(GL_TRUE);
@@ -329,7 +328,7 @@ void SceneRuntime::draw(Shader& shader,
         m_models[i]->draw(shader, model, tint);
     }
 
-    // el Stalker elly gowa el oda (by-teleport lma t2rb meno)
+    /* el Stalker elly gowa el oda */
     if (horror.active && m_stalkerModel)
     {
         float targetHeight = (m_scene.folder == "living_room") ? 2.22f : 2.02f;
@@ -347,7 +346,7 @@ void SceneRuntime::draw(Shader& shader,
         m_stalkerModel->draw(shader, stalkerMat, glm::vec3(-1.0f), bones);
     }
 
-    // el wa7sh elly fo2 el sa2f / barra el 7eta (byban f Top/Front/Side views bas)
+    /* el wa7sh elly fo2 el sa2f / barra el 7eta (f Top/Front/Side bas) */
     bool isCutawayView = hideCeiling || hideFrontWall || hideRightWall;
     if (horror.active && isCutawayView && m_cutawayMonsterModel)
     {
@@ -357,7 +356,7 @@ void SceneRuntime::draw(Shader& shader,
 
         if (hideCeiling)
         {
-            // Top view: bytemasha barra el 7eta el waraneya
+            /* Top view: barra el 7eta el waraneya */
             float patrolX = (width * 0.24f) * std::sin(horror.time * 0.65f);
             pos = glm::vec3(patrolX, 0.0f, -depth * 0.5f - 1.35f);
             glm::vec2 toCenter(-pos.x, -pos.z);
@@ -367,7 +366,7 @@ void SceneRuntime::draw(Shader& shader,
         }
         else if (hideRightWall)
         {
-            // Side view: byz7af raye7 gay fo2 el sa2f 3la el Z
+            /* Side view: byz7af fo2 el sa2f 3la el Z */
             float speed = (m_scene.folder == "living_room") ? 0.95f : 0.65f;
             float phase = horror.time * speed;
             pos = glm::vec3(0.0f, height + 0.02f, (depth * 0.30f) * std::sin(phase));
@@ -375,7 +374,7 @@ void SceneRuntime::draw(Shader& shader,
         }
         else
         {
-            // Front view: byz7af raye7 gay fo2 el sa2f 3la el X
+            /* Front view: byz7af fo2 el sa2f 3la el X */
             float speed = (m_scene.folder == "living_room") ? 0.95f : 0.65f;
             float phase = horror.time * speed;
             pos = glm::vec3((width * 0.30f) * std::sin(phase), height + 0.02f, 0.0f);
@@ -385,7 +384,7 @@ void SceneRuntime::draw(Shader& shader,
         const std::vector<glm::mat4>* bones = nullptr;
         if (hasAnim)
         {
-            // 3adel animSpeed hena law 3ayez tbatta2 aw tsarra3 el za7f
+            /* 3adel animSpeed law 3ayez tbatta2 aw tsarra3 el za7f */
             float animSpeed = (m_scene.folder == "living_room") ? 1.45f : 1.35f;
             m_cutawayMonsterAnim->evaluate(*m_cutawayMonsterModel, horror.time * animSpeed, m_boneCache);
             bones = &m_boneCache;
@@ -399,7 +398,7 @@ void SceneRuntime::draw(Shader& shader,
         m_cutawayMonsterModel->draw(shader, cutawayMat, glm::vec3(1.15f, 0.95f, 0.95f), bones);
     }
 
-    // rasm ay extraMonsters zawedthom f Scene.cpp
+    /* rasm ay extraMonsters zawedthom f Scene.cpp */
     for (const LoadedExtraMonster& em : m_extraMonsters)
     {
         if (!em.model)

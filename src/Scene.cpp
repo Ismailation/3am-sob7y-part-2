@@ -16,9 +16,7 @@ std::vector<Scene> createScenes()
 {
     std::vector<Scene> scenes;
 
-    // ---------------------------------------------------------------
-    // Scene 1: Living Room
-    // ---------------------------------------------------------------
+    /* Scene 1: Living Room */
     Scene livingRoom;
     livingRoom.name = "Living Room";
     livingRoom.folder = "living_room";
@@ -72,7 +70,7 @@ std::vector<Scene> createScenes()
          {{-1.10f, 2.17f, -1.55f}, {0.0f, 0.0f, 0.0f}, {0.125f, 0.125f, 0.125f}}},
     };
 
-    // --- w7osh el Living Room (8ayar el model aw el .fbx animation mn hena) ---
+    /* w7osh el Living Room (8ayar el model aw el fbx animation mn hena) */
     livingRoom.window = {true, 0.10f, 1.80f, 1.00f, 1.40f};
     livingRoom.stalkerModel = "models/horror/Character_Monster_04.fbx";
     livingRoom.stalkerAnim = "animations/Old Man Idle.fbx";
@@ -81,7 +79,7 @@ std::vector<Scene> createScenes()
     livingRoom.cutawayMonsterModel = "models/horror/Character_Killer_01.fbx";
     livingRoom.cutawayMonsterAnim = "animations/Running Crawl.fbx";
 
-    // el amaken elly el stalker by-teleport benha gowa el oda
+    /* amaken el teleport bta3t el stalker */
     livingRoom.stalkerAnchors = {
         {-3.60f, 0.0f, -0.50f},
         { 4.50f, 0.0f, -3.50f},
@@ -90,18 +88,17 @@ std::vector<Scene> createScenes()
         { 0.80f, 0.0f, -3.50f},
     };
 
-    // --- law 3ayez tzawed wa7sh gdeed f el Living Room (sheel el comment w 3adel el makan) ---
-    // livingRoom.extraMonsters = {
-    //     // {esm, model, animation (aw ""), makan(x,y,z), yaw, tool, animSpeed, onlyInHorror, onlyInCutaway}
-    //     {"Corner Ghost", "models/horror/Character_Monster_03.fbx", "animations/Old Man Idle.fbx",
-    //      {2.0f, 0.0f, -3.0f}, 0.0f, 2.0f, 1.0f, true, false},
-    // };
+    /*
+     * law 3ayez tzawed wa7sh gdeed f el Living Room sheel el comment:
+     * livingRoom.extraMonsters = {
+     *     {"Corner Ghost", "models/horror/Character_Monster_03.fbx", "animations/Old Man Idle.fbx",
+     *      {2.0f, 0.0f, -3.0f}, 0.0f, 2.0f, 1.0f, true, false},
+     * };
+     */
 
     scenes.push_back(std::move(livingRoom));
 
-    // ---------------------------------------------------------------
-    // Scene 2: Bedroom / Study
-    // ---------------------------------------------------------------
+    /* Scene 2: Bedroom / Study */
     Scene bedroom;
     bedroom.name = "Bedroom / Study";
     bedroom.folder = "bedroom";
@@ -155,7 +152,7 @@ std::vector<Scene> createScenes()
          {{-3.45f, 0.76f, -3.25f}, {0.0f, 0.0f, 0.0f}, {0.65f, 0.65f, 0.65f}}},
     };
 
-    // --- w7osh el Bedroom (8ayar el model aw el .fbx animation mn hena) ---
+    /* w7osh el Bedroom (8ayar el model aw el fbx animation mn hena) */
     bedroom.window.enabled = false;
     bedroom.stalkerModel = "models/horror/Character_Monster_03.fbx";
     bedroom.stalkerAnim = "animations/Old Man Idle.fbx";
@@ -164,7 +161,7 @@ std::vector<Scene> createScenes()
     bedroom.cutawayMonsterModel = "models/horror/Character_Killer_07.fbx";
     bedroom.cutawayMonsterAnim = "animations/Zombie Crawl.fbx";
 
-    // el amaken elly el stalker by-teleport benha gowa el bedroom
+    /* amaken el teleport bta3t el stalker */
     bedroom.stalkerAnchors = {
         {-4.00f, 0.0f,  0.50f},
         { 3.40f, 0.0f, -3.00f},
@@ -172,11 +169,13 @@ std::vector<Scene> createScenes()
         {-0.20f, 0.0f, -2.80f},
     };
 
-    // --- law 3ayez tzawed wa7sh gdeed f el Bedroom (sheel el comment w 3adel el makan) ---
-    // bedroom.extraMonsters = {
-    //     {"Extra Monster", "models/horror/Character_Monster.fbx", "animations/Old Man Idle.fbx",
-    //      {0.0f, 0.0f, -2.0f}, 0.0f, 2.0f, 1.0f, true, false},
-    // };
+    /*
+     * law 3ayez tzawed wa7sh gdeed f el Bedroom sheel el comment:
+     * bedroom.extraMonsters = {
+     *     {"Extra Monster", "models/horror/Character_Monster.fbx", "animations/Old Man Idle.fbx",
+     *      {0.0f, 0.0f, -2.0f}, 0.0f, 2.0f, 1.0f, true, false},
+     * };
+     */
 
     scenes.push_back(std::move(bedroom));
 

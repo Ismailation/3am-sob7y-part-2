@@ -11,7 +11,7 @@
 
 namespace
 {
-// bne7seb tool el regl f el model 3shan n2assem el 7araka bta3t el Hips sa7
+/* tool el regl 3shan n2assem 7araket el Hips sa7 */
 float getSkeletonLegLength(const SkeletonNode& node)
 {
     float sum = 0.0f;
@@ -42,7 +42,7 @@ float getAnimLegLength(const aiNode* node)
         sum += getAnimLegLength(node->mChildren[i]);
     return sum;
 }
-} // namespace
+}
 
 SkeletalAnimator::SkeletalAnimator(const std::string& animPath)
 {
@@ -69,7 +69,7 @@ void SkeletalAnimator::load(const std::string& animPath)
     if (legLen > 0.001f)
         m_animHipsBindY = legLen;
 
-    // bngama3 el keyframes bta3t kol 3adma (position + rotation)
+    /* bngama3 keyframes kol 3adma */
     for (unsigned int i = 0; i < anim->mNumChannels; i++)
     {
         const aiNodeAnim* ch = anim->mChannels[i];
@@ -151,7 +151,7 @@ void SkeletalAnimator::evaluate(const Model& model,
     if (!valid() || !model.hasSkeleton() || count <= 0)
         return;
 
-    // el animation bt-loop kol ma te5las
+    /* el animation bt-loop kol ma te5las */
     float animTick = std::fmod(std::max(0.0f, timeSeconds) * m_ticksPerSecond, m_duration);
 
     float charLegLen = getSkeletonLegLength(model.skeletonRoot());
@@ -180,7 +180,7 @@ void SkeletalAnimator::evaluateNode(const SkeletonNode& node,
         glm::vec3 pos = node.bindPos;
         if (node.normalizedName == "Hips" && !ch.positions.empty())
         {
-            // bnsabet el Hips f makano (in-place) w n8ayar el ertefa3 (Y) bas
+            /* bnsabet el Hips f makano w n8ayar el ertefa3 bas */
             glm::vec3 animPos = samplePosition(ch, animTick);
             pos = glm::vec3(0.0f, animPos.y * hipsScaleRatio, 0.0f);
         }

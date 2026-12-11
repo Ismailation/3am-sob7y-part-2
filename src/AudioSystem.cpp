@@ -13,23 +13,22 @@ namespace fs = std::filesystem;
 
 namespace
 {
-// =========================================================================
-// LIST EL ASWAT (law 3ayez tzawed sot gdeed):
-// 1) 7ot el file (.mp3 aw .wav) f folder: assets/audio/
-// 2) zawed satr hena: {"esm_el_sot", "esm_el_file.mp3"},
-// 3) nadelo f main.cpp b: audio.play("esm_el_sot", 0.8f, 1.0f);
-// =========================================================================
+/*
+ * law 3ayez tzawed sot gdeed 7ot el mp3/wav f assets/audio/
+ * w zawed satr hena {"esm", "file.mp3"} w nadelo b audio.play("esm")
+ */
 const std::vector<std::pair<std::string, std::string>> AUDIO_CLIPS = {
-    {"footstep",     "wood_footstep.mp3"},
+    {"footstep", "wood_footstep.mp3"},
     {"light_switch", "Ligh_switch.mp3"},
-    {"teleport",     "teleport.mp3"},
-    {"glass_wipe",   "glass_whipe.mp3"},
-    {"rain",         "gentle-rain.mp3"},
-    {"heartbeat",    "heartbeat.mp3"},
+    {"teleport", "teleport.mp3"},
+    {"glass_wipe", "glass_whipe.mp3"},
+    {"rain", "gentle-rain.mp3"},
+    {"heartbeat", "heartbeat.mp3"},
 
-    // --- misal law 3ayez tzawed sot gdeed (sheel el comment 3shan tshaghalo) ---
-    // {"interact",  "interact.mp3"},
-    // {"wall_bump", "wall_bump.mp3"},
+    /* misal law 3ayez sot gdeed sheel el comment:
+    {"interact", "interact.mp3"},
+    {"wall_bump", "wall_bump.mp3"},
+    */
 };
 
 const int MAX_SOUNDS = 12;
@@ -43,13 +42,12 @@ ma_sound g_oneshots[MAX_SOUNDS]{};
 bool g_oneshotUsed[MAX_SOUNDS] = {};
 int g_nextSlot = 0;
 
-// el aswat elly bt-loop f el horror mode
 ma_sound g_rain{};
 bool g_rainReady = false;
 
 ma_sound g_heartbeat{};
 bool g_heartbeatReady = false;
-} // namespace
+}
 
 AudioSystem::~AudioSystem()
 {
@@ -81,7 +79,6 @@ bool AudioSystem::init(const fs::path& assetRoot)
     }
     g_ready = true;
 
-    // bndawar 3la kol el files elly f AUDIO_CLIPS gowa assets/audio
     fs::path audioDir = assetRoot / "audio";
     for (const auto& entry : AUDIO_CLIPS)
     {
@@ -99,7 +96,6 @@ bool AudioSystem::init(const fs::path& assetRoot)
 
     ma_uint32 loopFlags = MA_SOUND_FLAG_DECODE | MA_SOUND_FLAG_NO_SPATIALIZATION;
 
-    // tahdeer sot el matar (loop)
     if (g_clipPaths.count("rain"))
     {
         if (ma_sound_init_from_file(&g_engine, g_clipPaths["rain"].c_str(), loopFlags, nullptr, nullptr, &g_rain) == MA_SUCCESS)
@@ -110,7 +106,6 @@ bool AudioSystem::init(const fs::path& assetRoot)
         }
     }
 
-    // tahdeer sot d2at el 2alb (loop)
     if (g_clipPaths.count("heartbeat"))
     {
         if (ma_sound_init_from_file(&g_engine, g_clipPaths["heartbeat"].c_str(), loopFlags, nullptr, nullptr, &g_heartbeat) == MA_SUCCESS)
@@ -157,7 +152,7 @@ void AudioSystem::updateHorrorAudio(bool active, float blend, bool nearWindow)
     if (!g_ready)
         return;
 
-    // sot el matar by3la shwaya lma t2rb mn el shebak
+    /* sot el matar by3la shwaya lma t2rb mn el shebak */
     if (g_rainReady)
     {
         if (active && blend > 0.01f)
@@ -174,7 +169,7 @@ void AudioSystem::updateHorrorAudio(bool active, float blend, bool nearWindow)
         }
     }
 
-    // d2at el 2alb sha8ala tool el horror mode
+    /* d2at el 2alb tol ma el horror mode sha8al */
     if (g_heartbeatReady)
     {
         if (active && blend > 0.01f)
