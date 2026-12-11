@@ -30,6 +30,7 @@ struct SceneObject
     float camPitch = 0.0f;
 };
 
+// el shebak elly 3la el 7eta el shmal
 struct WindowSpec
 {
     bool enabled = false;
@@ -37,6 +38,21 @@ struct WindowSpec
     float width = 1.8f;
     float bottomY = 1.0f;
     float height = 1.4f;
+};
+
+// law 3ayez tzawed wa7sh gdeed f ay oda:
+// zawed wa7ed mn dol f scene.extraMonsters gowa Scene.cpp (fee misal ma3molo comment henak)
+struct ExtraMonster
+{
+    std::string name;
+    std::string modelFile;           // msln "models/horror/Character_Monster.fbx"
+    std::string animFile;            // optional - msln "animations/Old Man Idle.fbx"
+    glm::vec3 position = glm::vec3(0.0f);
+    float yawDeg = 0.0f;             // baseet feen bel degrees
+    float height = 2.0f;             // tool el wa7sh bel meter
+    float animSpeed = 1.0f;          // sor3et el animation
+    bool onlyInHorror = true;        // true = yban f el horror mode bas
+    bool onlyInCutaway = false;      // true = yban f Top/Front/Side bas
 };
 
 struct Scene
@@ -65,6 +81,7 @@ struct Scene
     glm::vec3 spotLightDir = glm::vec3(0.0f, -1.0f, 0.0f);
     glm::vec3 spotLightColor = glm::vec3(1.0f);
 
+    // --- el horror mode (el shebak + el w7osh + amaken el teleport) ---
     WindowSpec window;
     std::string stalkerModel;
     std::string stalkerAnim;
@@ -73,6 +90,7 @@ struct Scene
     std::string cutawayMonsterModel;
     std::string cutawayMonsterAnim;
     std::vector<glm::vec3> stalkerAnchors;
+    std::vector<ExtraMonster> extraMonsters;
 };  
 
 // Both scenes use the same "house" theme but different rooms and

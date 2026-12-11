@@ -1,31 +1,32 @@
 #pragma once
 
 #include <filesystem>
-#include <memory>
 #include <string>
 
+// el sound manager bta3 el lo3ba (byestakhdem miniaudio)
 class AudioSystem
 {
 public:
-    AudioSystem();
+    AudioSystem() = default;
     ~AudioSystem();
 
     AudioSystem(const AudioSystem&) = delete;
     AudioSystem& operator=(const AudioSystem&) = delete;
 
+    // by7amel kol el aswat mn folder assets/audio
     bool init(const std::filesystem::path& assetRoot);
 
-    void playFootstep(float pitchJitter = 1.0f);
-    void playLightSwitch(float pitch = 1.0f, float volume = 0.70f);
-    void playTeleport(float pitch = 1.0f, float volume = 0.85f);
-    void playGlassWipe(float pitch = 1.0f, float volume = 0.75f);
+    // shagh'al ay sot b esmo mn el list elly f AudioSystem.cpp
+    // misal: audio.play("teleport", 0.9f, 1.0f);
+    void play(const std::string& name, float volume = 0.75f, float pitch = 1.0f);
 
-    void updateHorrorAudio(bool active, float blend, float dread, bool nearWindow);
+    // byshaghal el matar w d2at el 2alb tol ma el horror mode sha8al
+    void updateHorrorAudio(bool active, float blend, bool nearWindow);
+
+    // 3shan t3ml mute / unmute bel M
     void toggleMute();
     bool isMuted() const { return m_muted; }
 
 private:
-    struct Impl;
-    std::unique_ptr<Impl> m_impl;
     bool m_muted = false;
 };

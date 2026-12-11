@@ -584,7 +584,7 @@ int main(int argc, char** argv)
                                       g_app.playerPos,
                                       camera.flatFront(),
                                       scenes[g_app.activeScene]->definition());
-                audio.playLightSwitch(0.72f, 0.65f);
+                audio.play("light_switch", 0.65f, 0.72f);
             }
 
             SceneRuntime& current = *scenes[g_app.activeScene];
@@ -600,7 +600,7 @@ int main(int argc, char** argv)
             if (g_lightKeyPressed)
             {
                 g_lightKeyPressed = false;
-                audio.playLightSwitch(1.0f, 0.70f);
+                audio.play("light_switch", 0.70f, 1.0f);
             }
 
             if (g_hPressed)
@@ -608,7 +608,7 @@ int main(int argc, char** argv)
                 g_hPressed = false;
                 horror.toggle(g_app.activeScene, g_app.playerPos, camera.flatFront(), currentScene);
                 if (horror.active)
-                    audio.playTeleport(0.92f, 0.85f);
+                    audio.play("teleport", 0.85f, 0.92f);
                 updateWindowTitle(window, currentScene, horror.active, audio.isMuted());
             }
 
@@ -626,12 +626,14 @@ int main(int argc, char** argv)
                     glfwSetWindowShouldClose(window, GLFW_TRUE);
             }
 
-            // Footstep and boundary bump audio cues.
+            // sot el mashy w el khabta f el 7eta (boundary)
             if (boundaryCooldown > 0.0f)
-                boundaryCooldown = (std::max)(0.0f, boundaryCooldown - deltaTime);
+                boundaryCooldown = std::max(0.0f, boundaryCooldown - deltaTime);
             if (g_app.hitBoundary && boundaryCooldown <= 0.0f)
             {
-                audio.playGlassWipe(0.55f, 0.32f);
+                // law zawedt sot "wall_bump" f AudioSystem.cpp, shagh'alo hena:
+                // audio.play("wall_bump", 0.50f, 1.0f);
+                audio.play("footstep", 0.30f, 0.55f);
                 boundaryCooldown = 0.55f;
             }
 
@@ -641,7 +643,7 @@ int main(int argc, char** argv)
                 if (footstepTimer <= 0.0f)
                 {
                     stepAlt = !stepAlt;
-                    audio.playFootstep(stepAlt ? 0.94f : 1.07f);
+                    audio.play("footstep", 0.55f, stepAlt ? 0.94f : 1.07f);
                     footstepTimer = 0.42f;
                 }
             }
@@ -652,27 +654,28 @@ int main(int argc, char** argv)
 
             horror.update(deltaTime, g_app.activeScene, g_app.playerPos, camera.flatFront(), currentScene);
 
-            if (horror.justTeleported)
-                audio.playTeleport(1.08f, 0.95f);
-            if (horror.justGlassCreepCue)
+            // aswat el horror mode (el stalker w el wa7sh elly barra el shebak)
+            if (horror.active && horror.justTeleported)
+                audio.play("teleport", 0.95f, 1.08f);
+            if (horror.active && horror.justGlassCreepCue)
             {
-                const float pitch = 0.90f + 0.18f * (0.5f + 0.5f * std::sin(horror.time * 3.1f));
-                audio.playGlassWipe(pitch, 0.88f);
+                float pitch = 0.90f + 0.18f * (0.5f + 0.5f * std::sin(horror.time * 3.1f));
+                audio.play("glass_wipe", 0.88f, pitch);
             }
 
             bool nearWindow = false;
             if (currentScene.window.enabled)
             {
-                const glm::vec2 winXZ(-currentScene.floorSize.x * 0.5f, currentScene.window.centerZ);
-                const glm::vec2 playerXZ(g_app.playerPos.x, g_app.playerPos.z);
+                glm::vec2 winXZ(-currentScene.floorSize.x * 0.5f, currentScene.window.centerZ);
+                glm::vec2 playerXZ(g_app.playerPos.x, g_app.playerPos.z);
                 nearWindow = glm::length(winXZ - playerXZ) < 3.4f;
             }
-            audio.updateHorrorAudio(horror.active, horror.blend, horror.dread, nearWindow);
+            audio.updateHorrorAudio(horror.active, horror.blend, nearWindow);
 
             if (g_app.viewChanged)
             {
                 g_app.viewChanged = false;
-                audio.playLightSwitch(1.38f, 0.42f);
+                audio.play("light_switch", 0.42f, 1.38f);
                 updateWindowTitle(window, currentScene, horror.active, audio.isMuted());
             }
 
@@ -702,7 +705,9 @@ int main(int argc, char** argv)
                         if (angle < 30.0f)
                         {
                             std::cout << "Interacting with " << obj.name << "\n";
-                            audio.playTeleport(0.76f, 0.48f);
+                            // law zawedt sot "interact" f AudioSystem.cpp, shagh'alo hena badal "teleport":
+                            // audio.play("interact", 0.75f, 1.0f);
+                            audio.play("teleport", 0.48f, 0.76f);
                             current.animObject = i;
                             current.animTime = 0.0f;
                             savedPos = eyePos;

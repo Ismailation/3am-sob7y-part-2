@@ -8,16 +8,13 @@
 
 namespace
 {
-constexpr float kWatcherHideDist = 3.2f;
-constexpr float kWatcherReappearDist = 4.2f;
-constexpr float kWatcherInitialCueDelay = 1.4f;
-
-float windowHorizontalDistance(const glm::vec3& playerPos, const Scene& scene)
+// by7sb el masafa 3la el ard (X, Z) ben el player w el shebak
+float distToWindow(const glm::vec3& playerPos, const Scene& scene)
 {
-    const float wallX = -scene.floorSize.x * 0.5f;
+    float wallX = -scene.floorSize.x * 0.5f;
     return glm::length(glm::vec2(playerPos.x - wallX, playerPos.z - scene.window.centerZ));
 }
-} /* namespace*/
+} // namespace
 
 void HorrorSystem::toggle(int activeScene,
                           const glm::vec3& playerPos,
@@ -25,6 +22,8 @@ void HorrorSystem::toggle(int activeScene,
                           const Scene& scene)
 {
     active = !active;
+    justTeleported = false;
+    justGlassCreepCue = false;
 
     if (active)
     {
@@ -38,11 +37,9 @@ void HorrorSystem::toggle(int activeScene,
         m_teleportCooldown = 1.8f;
         m_stalkerStareTime = 0.0f;
         watcherCreep = 0.0f;
-        watcherVisible = !scene.window.enabled || (windowHorizontalDistance(playerPos, scene) >= kWatcherHideDist);
+        watcherVisible = !scene.window.enabled || (distToWindow(playerPos, scene) >= settings.watcherHideDist);
         m_nextLightningTime = 5.5f;
-        m_nextGlassCueTime = kWatcherInitialCueDelay;
-        justTeleported = false;
-        justGlassCreepCue = false;
+        m_nextGlassCueTime = settings.watcherInitialSoundDelay;
         pickStalkerAnchor(activeScene, playerPos, playerForward, scene, false);
     }
     else
@@ -58,9 +55,7 @@ void HorrorSystem::toggle(int activeScene,
         m_stalkerStareTime = 0.0f;
         watcherCreep = 0.0f;
         watcherVisible = true;
-        m_nextGlassCueTime = kWatcherInitialCueDelay;
-        justTeleported = false;
-        justGlassCreepCue = false;
+        m_nextGlassCueTime = settings.watcherInitialSoundDelay;
     }
 }
 
@@ -75,8 +70,8 @@ void HorrorSystem::onSceneChanged(int newScene,
     m_teleportCooldown = 1.5f;
     m_stalkerStareTime = 0.0f;
     watcherCreep = 0.0f;
-    watcherVisible = !scene.window.enabled || (windowHorizontalDistance(playerPos, scene) >= kWatcherHideDist);
-    m_nextGlassCueTime = kWatcherInitialCueDelay;
+    watcherVisible = !scene.window.enabled || (distToWindow(playerPos, scene) >= settings.watcherHideDist);
+    m_nextGlassCueTime = settings.watcherInitialSoundDelay;
     pickStalkerAnchor(newScene, playerPos, playerForward, scene, false);
 }
 
@@ -101,122 +96,138 @@ void HorrorSystem::update(float deltaTime,
 
     if (blackoutTimer > 0.0f)
         blackoutTimer = std::max(0.0f, blackoutTimer - deltaTime);
-
     if (joltTimer > 0.0f)
         joltTimer = std::max(0.0f, joltTimer - deltaTime);
-
     if (m_teleportCooldown > 0.0f)
         m_teleportCooldown = std::max(0.0f, m_teleportCooldown - deltaTime);
 
-    // Periodic lightning flash outside the window and through the room.
-    m_nextLightningTime -= deltaTime;
+    updateLightning(deltaTime);
+    updateStalker(deltaTime, activeScene, playerPos, playerForward, scene);
+    updateWindowWatcher(deltaTime, playerPos, scene);
+}
+
+void HorrorSystem::updateLightning(float dt)
+{
+    if (!settings.enableLightning)
+    {
+        lightningFlash = 0.0f;
+        return;
+    }
+
+    // kol kam sanya by7sal flash bar2 saree3
+    m_nextLightningTime -= dt;
     if (m_nextLightningTime <= 0.0f)
     {
         lightningFlash = 1.0f;
         m_nextLightningTime = 7.5f + 4.5f * (0.5f + 0.5f * std::sin(time * 2.31f));
     }
+
     if (lightningFlash > 0.0f)
-        lightningFlash = std::max(0.0f, lightningFlash - deltaTime * 5.5f);
+        lightningFlash = std::max(0.0f, lightningFlash - dt * 5.5f);
+}
 
-    // Stalker facing, proximity dread, and teleport logic.
-    if (!scene.stalkerAnchors.empty())
+void HorrorSystem::updateStalker(float dt,
+                                 int activeScene,
+                                 const glm::vec3& playerPos,
+                                 const glm::vec3& playerForward,
+                                 const Scene& scene)
+{
+    if (scene.stalkerAnchors.empty())
     {
-        const int idx = std::clamp(activeScene, 0, 1);
-        if (m_anchorIndex[idx] < 0 ||
-            m_anchorIndex[idx] >= static_cast<int>(scene.stalkerAnchors.size()))
+        dread = 0.0f;
+        return;
+    }
+
+    int idx = std::clamp(activeScene, 0, 1);
+    int anchorCount = (int)scene.stalkerAnchors.size();
+    if (m_anchorIndex[idx] < 0 || m_anchorIndex[idx] >= anchorCount)
+        pickStalkerAnchor(idx, playerPos, playerForward, scene, false);
+
+    stalkerPos = scene.stalkerAnchors[m_anchorIndex[idx]];
+
+    // el stalker dayman bases le nos el oda
+    glm::vec3 toCenter(-stalkerPos.x, 0.0f, -stalkerPos.z);
+    if (glm::length(toCenter) > 0.001f)
+        stalkerYawDeg = glm::degrees(std::atan2(toCenter.x, toCenter.z));
+
+    glm::vec3 diff(playerPos.x - stalkerPos.x, 0.0f, playerPos.z - stalkerPos.z);
+    float dist = glm::length(diff);
+    dread = glm::clamp((5.2f - dist) / 2.6f, 0.0f, 1.0f);
+
+    // shof el player bases direct lel stalker wala la2
+    if (dist > 0.01f && dist < 5.0f)
+    {
+        glm::vec3 toStalker = glm::normalize(glm::vec3(stalkerPos.x - playerPos.x, 0.0f, stalkerPos.z - playerPos.z));
+        if (glm::dot(playerForward, toStalker) > 0.86f)
+            m_stalkerStareTime += dt;
+        else
+            m_stalkerStareTime = std::max(0.0f, m_stalkerStareTime - dt * 1.5f);
+    }
+    else
+    {
+        m_stalkerStareTime = 0.0f;
+    }
+
+    // y-teleport law el player orab meno aw baselo keteer
+    bool tooClose = (dist < settings.stalkerTeleportDist);
+    bool staredLong = (m_stalkerStareTime > settings.stalkerStareTime && dist < 4.5f);
+    if ((tooClose || staredLong) && m_teleportCooldown <= 0.0f)
+    {
+        pickStalkerAnchor(idx, playerPos, playerForward, scene, true);
+        blackoutTimer = 0.16f;
+        joltTimer = 0.28f;
+        m_teleportCooldown = 2.2f;
+        m_stalkerStareTime = 0.0f;
+        justTeleported = true;
+        std::cout << "[Horror] Stalker teleported!\n";
+    }
+}
+
+void HorrorSystem::updateWindowWatcher(float dt,
+                                       const glm::vec3& playerPos,
+                                       const Scene& scene)
+{
+    if (!scene.window.enabled)
+        return;
+
+    float winDist = distToWindow(playerPos, scene);
+
+    // law orabt mn el shebak el wa7sh by5tefy, w byerga3 lma teb3ed
+    if (watcherVisible)
+    {
+        if (winDist < settings.watcherHideDist)
         {
-            pickStalkerAnchor(idx, playerPos, playerForward, scene, false);
-        }
-
-        stalkerPos = scene.stalkerAnchors[m_anchorIndex[idx]];
-
-        glm::vec3 toCenter = -stalkerPos;
-        toCenter.y = 0.0f;
-        if (glm::length(toCenter) > 0.001f)
-            stalkerYawDeg = glm::degrees(std::atan2(toCenter.x, toCenter.z));
-
-        glm::vec3 toPlayer = playerPos - stalkerPos;
-        toPlayer.y = 0.0f;
-        const float dist = glm::length(toPlayer);
-
-        dread = glm::clamp((5.2f - dist) / 2.6f, 0.0f, 1.0f);
-
-        // Check if player is staring directly at the Stalker.
-        if (dist > 0.01f && dist < 5.0f)
-        {
-            const glm::vec3 toStalker = glm::normalize(glm::vec3(stalkerPos.x - playerPos.x,
-                                                                 0.0f,
-                                                                 stalkerPos.z - playerPos.z));
-            const float facing = glm::dot(playerForward, toStalker);
-            if (facing > 0.86f)
-                m_stalkerStareTime += deltaTime;
-            else
-                m_stalkerStareTime = std::max(0.0f, m_stalkerStareTime - deltaTime * 1.5f);
+            watcherVisible = false;
+            watcherCreep = 0.0f;
+            std::cout << "[Horror] Window Watcher disappeared!\n";
         }
         else
         {
-            m_stalkerStareTime = 0.0f;
+            watcherCreep = std::min(1.0f, watcherCreep + dt * 0.08f);
         }
+    }
+    else if (winDist > settings.watcherReappearDist)
+    {
+        watcherVisible = true;
+        watcherCreep = 0.0f;
+    }
 
-        // Teleport when the player gets too close or stares closely for too long.
-        const bool tooClose = (dist < 2.75f);
-        const bool staredTooLong = (m_stalkerStareTime > 1.75f && dist < 4.5f);
-        if ((tooClose || staredTooLong) && m_teleportCooldown <= 0.0f)
+    // el shebak 3la el 7eta el shmal (-X), fa X >= 0 dah el nos el b3eed mn el oda
+    bool inFartherHalf = (playerPos.x >= 0.0f);
+    if (watcherVisible && inFartherHalf)
+    {
+        m_nextGlassCueTime -= dt;
+        if (m_nextGlassCueTime <= 0.0f)
         {
-            pickStalkerAnchor(idx, playerPos, playerForward, scene, true);
-            blackoutTimer = 0.16f;
-            joltTimer = 0.28f;
-            m_teleportCooldown = 2.2f;
-            m_stalkerStareTime = 0.0f;
-            justTeleported = true;
-            std::cout << "[Horror] Stalker teleported!\n";
+            justGlassCreepCue = true;
+            m_nextGlassCueTime = settings.watcherSoundMinGap +
+                                 settings.watcherSoundExtraGap * (0.5f + 0.5f * std::sin(time * 1.73f));
         }
     }
     else
     {
-        dread = 0.0f;
-    }
-
-    // Window Watcher: disappears when the player gets close, and makes sounds
-    // while the player is in the farther half of the room (opposite the window).
-    if (scene.window.enabled)
-    {
-        const float winDist = windowHorizontalDistance(playerPos, scene);
-
-        if (watcherVisible)
-        {
-            if (winDist < kWatcherHideDist)
-            {
-                watcherVisible = false;
-                watcherCreep = 0.0f;
-                std::cout << "[Horror] Window Watcher disappeared!\n";
-            }
-            else
-            {
-                watcherCreep = std::min(1.0f, watcherCreep + deltaTime * 0.08f);
-            }
-        }
-        else if (winDist > kWatcherReappearDist)
-        {
-            watcherVisible = true;
-            watcherCreep = 0.0f;
-        }
-
-        // Window is on the -X wall; X >= 0 is the farther half of the room.
-        const bool inFartherHalf = (playerPos.x >= 0.0f);
-        if (watcherVisible && inFartherHalf)
-        {
-            m_nextGlassCueTime -= deltaTime;
-            if (m_nextGlassCueTime <= 0.0f)
-            {
-                justGlassCreepCue = true;
-                m_nextGlassCueTime = 4.2f + 2.3f * (0.5f + 0.5f * std::sin(time * 1.73f));
-            }
-        }
-        else
-        {
-            m_nextGlassCueTime = kWatcherInitialCueDelay;
-        }
+        // f el nos el oreyeb yeb2a saket 5ales
+        m_nextGlassCueTime = settings.watcherInitialSoundDelay;
     }
 }
 
@@ -229,33 +240,33 @@ void HorrorSystem::pickStalkerAnchor(int sceneIndex,
     if (scene.stalkerAnchors.empty())
         return;
 
-    const int idx = std::clamp(sceneIndex, 0, 1);
-    const int current = m_anchorIndex[idx];
+    int idx = std::clamp(sceneIndex, 0, 1);
+    int current = m_anchorIndex[idx];
+    int count = (int)scene.stalkerAnchors.size();
 
     int bestIndex = 0;
     float bestScore = -1e9f;
 
-    for (int i = 0; i < static_cast<int>(scene.stalkerAnchors.size()); ++i)
+    // bne5tar ab3ad makan (w yefdal wara dahr el player lma y-teleport)
+    for (int i = 0; i < count; i++)
     {
-        if (i == current && scene.stalkerAnchors.size() > 1)
+        if (i == current && count > 1)
             continue;
 
-        const glm::vec3& candidate = scene.stalkerAnchors[i];
-        glm::vec3 diff = candidate - playerPos;
-        diff.y = 0.0f;
-        const float dist = glm::length(diff);
+        glm::vec3 spot = scene.stalkerAnchors[i];
+        glm::vec3 diff(spot.x - playerPos.x, 0.0f, spot.z - playerPos.z);
+        float dist = glm::length(diff);
         if (dist < 0.01f)
             continue;
 
-        // Strongly prefer anchors at least 3.3m away, and behind the player on teleports.
         float score = dist;
         if (dist < 3.3f)
             score -= 6.0f;
 
         if (preferBehind)
         {
-            const float frontDot = glm::dot(playerForward, diff / dist);
-            score -= frontDot * 3.5f; // negative dot (behind player) boosts score
+            float frontDot = glm::dot(playerForward, diff / dist);
+            score -= frontDot * 3.5f;
         }
 
         if (score > bestScore)
@@ -267,8 +278,7 @@ void HorrorSystem::pickStalkerAnchor(int sceneIndex,
 
     m_anchorIndex[idx] = bestIndex;
     stalkerPos = scene.stalkerAnchors[bestIndex];
-    glm::vec3 toCenter = -stalkerPos;
-    toCenter.y = 0.0f;
+    glm::vec3 toCenter(-stalkerPos.x, 0.0f, -stalkerPos.z);
     if (glm::length(toCenter) > 0.001f)
         stalkerYawDeg = glm::degrees(std::atan2(toCenter.x, toCenter.z));
 }
@@ -278,13 +288,14 @@ glm::vec3 HorrorSystem::cameraShakeOffset(bool isCutawayView) const
     if (blend <= 0.001f)
         return glm::vec3(0.0f);
 
-    const float baseAmp = (0.012f + 0.026f * dread) * blend;
-    const float joltAmp = (joltTimer > 0.0f) ? (0.085f * (joltTimer / 0.28f)) : 0.0f;
-    const float amp = (baseAmp + joltAmp) * (isCutawayView ? 0.55f : 1.0f);
+    // ra3shet el camera btzed kol ma t2rb mn el stalker
+    float baseAmp = (0.012f + 0.026f * dread) * blend;
+    float joltAmp = (joltTimer > 0.0f) ? (0.085f * (joltTimer / 0.28f)) : 0.0f;
+    float amp = (baseAmp + joltAmp) * (isCutawayView ? 0.55f : 1.0f);
 
-    const float sx = std::sin(time * 23.0f) * 0.6f + std::sin(time * 37.3f) * 0.4f;
-    const float sy = std::cos(time * 19.7f) * 0.6f + std::sin(time * 43.1f) * 0.4f;
-    const float sz = std::sin(time * 29.1f) * 0.5f;
+    float sx = std::sin(time * 23.0f) * 0.6f + std::sin(time * 37.3f) * 0.4f;
+    float sy = std::cos(time * 19.7f) * 0.6f + std::sin(time * 43.1f) * 0.4f;
+    float sz = std::sin(time * 29.1f) * 0.5f;
     return glm::vec3(sx, sy, sz) * amp;
 }
 
@@ -293,11 +304,11 @@ float HorrorSystem::cameraRollRadians(bool isCutawayView) const
     if (blend <= 0.001f || isCutawayView)
         return 0.0f;
 
-    const float slowTiltDeg = (2.4f + 1.8f * dread) * std::sin(time * 0.85f);
-    const float joltDeg = (joltTimer > 0.0f)
-                              ? (4.5f * (joltTimer / 0.28f) * std::sin(time * 52.0f))
-                              : 0.0f;
-    return glm::radians((slowTiltDeg + joltDeg) * blend);
+    float slowTilt = (2.4f + 1.8f * dread) * std::sin(time * 0.85f);
+    float joltDeg = (joltTimer > 0.0f)
+                        ? (4.5f * (joltTimer / 0.28f) * std::sin(time * 52.0f))
+                        : 0.0f;
+    return glm::radians((slowTilt + joltDeg) * blend);
 }
 
 HorrorLights HorrorSystem::computeLights(const glm::vec3& baseDirColor,
@@ -314,51 +325,56 @@ HorrorLights HorrorSystem::computeLights(const glm::vec3& baseDirColor,
     out.spotDir = baseSpotDir;
     out.spotColor = baseSpotColor;
     out.clearColor = glm::vec3(0.055f, 0.06f, 0.07f);
-    out.fogColor = glm::vec3(0.020f, 0.018f, 0.028f);
+    out.fogColor = settings.fogColor;
     out.fogDensity = 0.0f;
 
     if (blend <= 0.001f)
         return out;
 
-    const float b = blend;
+    float b = blend;
 
-    // Dim eerie moonlight directional + ambient, spiking briefly during lightning.
+    // 1) el noor el 3am bydalem w yeb2a azra2 zay noor el amar (+ flash el bar2)
     glm::vec3 horrorDir = glm::vec3(0.11f, 0.13f, 0.20f) + glm::vec3(0.90f, 0.95f, 1.15f) * lightningFlash;
     glm::vec3 horrorAmbient = glm::vec3(0.028f, 0.025f, 0.038f) + glm::vec3(0.14f, 0.16f, 0.22f) * lightningFlash;
     out.dirColor = glm::mix(baseDirColor, horrorDir, b);
     out.ambientColor = glm::mix(baseAmbient, horrorAmbient, b);
 
-    // Chaotic flickering crimson-orange point light.
-    const float flickerWave =
-        0.65f +
-        0.22f * std::sin(time * 13.7f) +
-        0.18f * std::sin(time * 29.3f + 1.1f) +
-        0.15f * std::cos(time * 47.1f);
-    float flicker = glm::clamp(flickerWave, 0.08f, 1.35f);
-    if (std::sin(time * 5.7f) > 0.93f)
-        flicker *= 0.12f; // sudden eerie sputter dip
-
+    // 2) el point light (el lamba) bt3ml flicker (3adel enableLightFlicker mn HorrorSettings)
+    float flicker = 1.0f;
+    if (settings.enableLightFlicker)
+    {
+        float wave = 0.65f +
+                     0.22f * std::sin(time * 13.7f) +
+                     0.18f * std::sin(time * 29.3f + 1.1f) +
+                     0.15f * std::cos(time * 47.1f);
+        flicker = glm::clamp(wave, 0.08f, 1.35f);
+        if (std::sin(time * 5.7f) > 0.93f)
+            flicker *= 0.12f; // el lamba btfsl sanya faga2a
+    }
     glm::vec3 horrorPoint = basePointColor * glm::vec3(1.15f, 0.34f, 0.20f) * flicker;
     out.pointColor = glm::mix(basePointColor, horrorPoint, b);
 
-    // Creepy sweeping spotlight pulsing between ghostly pale blue and blood red.
-    const float sweepSpeed = 0.85f + 0.55f * dread;
-    const glm::vec3 sweepOffset(0.45f * std::sin(time * sweepSpeed),
-                                0.0f,
-                                0.45f * std::cos(time * (sweepSpeed * 0.77f)));
-    out.spotDir = glm::normalize(glm::mix(baseSpotDir, glm::normalize(baseSpotDir + sweepOffset), b));
+    // 3) el spotlight bylef f el oda w lonoh byet8ayar ben azra2 w a7mar
+    if (settings.enableSpotlightSweep)
+    {
+        float sweepSpeed = 0.85f + 0.55f * dread;
+        glm::vec3 offset(0.45f * std::sin(time * sweepSpeed),
+                         0.0f,
+                         0.45f * std::cos(time * sweepSpeed * 0.77f));
+        out.spotDir = glm::normalize(glm::mix(baseSpotDir, glm::normalize(baseSpotDir + offset), b));
+    }
 
-    const float redPulse = 0.5f + 0.5f * std::sin(time * (1.4f + dread * 1.6f));
-    const float spotFlicker = 0.72f + 0.28f * std::sin(time * 19.3f);
-    const glm::vec3 creepySpotTint = glm::mix(glm::vec3(0.55f, 0.75f, 1.15f),
-                                              glm::vec3(2.20f, 0.22f, 0.20f),
-                                              redPulse);
+    float redPulse = 0.5f + 0.5f * std::sin(time * (1.4f + dread * 1.6f));
+    float spotFlicker = settings.enableLightFlicker ? (0.72f + 0.28f * std::sin(time * 19.3f)) : 1.0f;
+    glm::vec3 spotTint = glm::mix(glm::vec3(0.55f, 0.75f, 1.15f),
+                                  glm::vec3(2.20f, 0.22f, 0.20f),
+                                  redPulse);
     glm::vec3 horrorSpot = (glm::length(baseSpotColor) > 0.001f)
-                               ? (creepySpotTint * spotFlicker * 1.35f)
+                               ? (spotTint * spotFlicker * 1.35f)
                                : glm::vec3(0.0f);
     out.spotColor = glm::mix(baseSpotColor, horrorSpot, b);
 
-    // Brief blackout when the Stalker teleports.
+    // 4) el noor bytfy lahza lma el stalker y-teleport
     if (blackoutTimer > 0.0f)
     {
         out.pointColor *= 0.05f;
@@ -366,11 +382,14 @@ HorrorLights HorrorSystem::computeLights(const glm::vec3& baseDirColor,
         out.dirColor *= 0.25f;
     }
 
-    // Simple spooky room fog (gentler density in cutaway views so rooms & exterior monsters stay clear).
-    out.fogColor = glm::vec3(0.018f, 0.016f, 0.026f) + glm::vec3(0.06f, 0.07f, 0.10f) * lightningFlash;
-    out.fogDensity = (isCutawayView ? 0.028f : 0.145f) * b;
-    out.clearColor = glm::mix(glm::vec3(0.055f, 0.06f, 0.07f), out.fogColor, b);
+    // 5) el fog (el dabab) - 3adel enableFog aw fogDensity f HorrorSettings
+    out.fogColor = settings.fogColor + glm::vec3(0.06f, 0.07f, 0.10f) * lightningFlash;
+    if (settings.enableFog)
+        out.fogDensity = (isCutawayView ? settings.fogDensityCutaway : settings.fogDensity) * b;
+    else
+        out.fogDensity = 0.0f;
 
+    out.clearColor = glm::mix(glm::vec3(0.055f, 0.06f, 0.07f), out.fogColor, b);
     return out;
 }
 
@@ -381,51 +400,48 @@ void HorrorSystem::applyObjectTransform(const std::string& objectName,
     if (blend <= 0.001f)
         return;
 
-    const float b = blend;
+    float b = blend;
 
+    // 7araket el 3afsh el makhfeya f el horror mode (law 3ayez tzawed 7aga, 7ot else if b esm el object)
     if (objectName == "Chandelier")
     {
-        const float swingX = 10.0f * std::sin(time * 1.35f) * b;
-        const float swingZ = 7.0f * std::cos(time * 1.05f) * b;
-        model = glm::rotate(model, glm::radians(swingX), glm::vec3(1.0f, 0.0f, 0.0f));
-        model = glm::rotate(model, glm::radians(swingZ), glm::vec3(0.0f, 0.0f, 1.0f));
+        model = glm::rotate(model, glm::radians(10.0f * std::sin(time * 1.35f) * b), glm::vec3(1.0f, 0.0f, 0.0f));
+        model = glm::rotate(model, glm::radians(7.0f * std::cos(time * 1.05f) * b), glm::vec3(0.0f, 0.0f, 1.0f));
     }
     else if (objectName == "Wall Clock")
     {
-        const float twitch = (11.0f * std::sin(time * 2.1f) + 4.5f * std::sin(time * 17.0f)) * b;
+        float twitch = (11.0f * std::sin(time * 2.1f) + 4.5f * std::sin(time * 17.0f)) * b;
         model = glm::rotate(model, glm::radians(twitch), glm::vec3(0.0f, 0.0f, 1.0f));
-        const float pulse = 0.5f + 0.5f * std::sin(time * 3.0f);
+        float pulse = 0.5f + 0.5f * std::sin(time * 3.0f);
         tint = glm::mix(glm::vec3(1.0f), glm::vec3(1.0f, 0.45f, 0.45f), pulse * 0.65f * b);
     }
     else if (objectName == "Television")
     {
-        const float jitter = 0.015f * std::sin(time * 31.0f) * b;
+        float jitter = 0.015f * std::sin(time * 31.0f) * b;
         model = glm::translate(model, glm::vec3(jitter, 0.0f, 0.0f));
-        const float staticPulse = 0.5f + 0.5f * std::sin(time * 24.0f);
-        tint = glm::mix(glm::vec3(0.55f, 0.70f, 1.15f), glm::vec3(1.10f, 0.38f, 0.40f), staticPulse);
+        float pulse = 0.5f + 0.5f * std::sin(time * 24.0f);
+        tint = glm::mix(glm::vec3(0.55f, 0.70f, 1.15f), glm::vec3(1.10f, 0.38f, 0.40f), pulse);
     }
     else if (objectName == "Armchair")
     {
-        const float slowTurn = 18.0f * std::sin(time * 0.65f) * b;
-        model = glm::rotate(model, glm::radians(slowTurn), glm::vec3(0.0f, 1.0f, 0.0f));
+        model = glm::rotate(model, glm::radians(18.0f * std::sin(time * 0.65f) * b), glm::vec3(0.0f, 1.0f, 0.0f));
     }
     else if (objectName == "Oil Lamp")
     {
-        const float hover = (0.09f + 0.05f * std::sin(time * 1.8f)) * b;
+        float hover = (0.09f + 0.05f * std::sin(time * 1.8f)) * b;
         model = glm::translate(model, glm::vec3(0.0f, hover, 0.0f));
         model = glm::rotate(model, glm::radians(time * 38.0f * b), glm::vec3(0.0f, 1.0f, 0.0f));
     }
     else if (objectName == "Grandfather Clock")
     {
-        const float sway = 4.5f * std::sin(time * 1.1f) * b;
-        model = glm::rotate(model, glm::radians(sway), glm::vec3(0.0f, 0.0f, 1.0f));
-        const float pulse = 0.5f + 0.5f * std::sin(time * 2.2f);
+        model = glm::rotate(model, glm::radians(4.5f * std::sin(time * 1.1f) * b), glm::vec3(0.0f, 0.0f, 1.0f));
+        float pulse = 0.5f + 0.5f * std::sin(time * 2.2f);
         tint = glm::mix(glm::vec3(1.0f), glm::vec3(1.0f, 0.42f, 0.42f), pulse * 0.55f * b);
     }
     else if (objectName == "Wall Mirror")
     {
-        const float tilt = 7.5f * std::sin(time * 0.9f) * b;
-        const float shiver = 0.008f * std::sin(time * 27.0f) * b;
+        float tilt = 7.5f * std::sin(time * 0.9f) * b;
+        float shiver = 0.008f * std::sin(time * 27.0f) * b;
         model = glm::translate(model, glm::vec3(shiver, 0.0f, 0.04f * b));
         model = glm::rotate(model, glm::radians(tilt), glm::vec3(0.0f, 0.0f, 1.0f));
     }
@@ -435,8 +451,8 @@ void HorrorSystem::applyObjectTransform(const std::string& objectName,
     }
     else if (objectName == "Bedside Lantern" || objectName == "Ceramic Vase")
     {
-        const float phase = (objectName == "Ceramic Vase") ? 1.7f : 0.0f;
-        const float hover = (0.11f + 0.055f * std::sin(time * 1.6f + phase)) * b;
+        float phase = (objectName == "Ceramic Vase") ? 1.7f : 0.0f;
+        float hover = (0.11f + 0.055f * std::sin(time * 1.6f + phase)) * b;
         model = glm::translate(model, glm::vec3(0.0f, hover, 0.0f));
         model = glm::rotate(model, glm::radians(time * 28.0f * b), glm::vec3(0.0f, 1.0f, 0.0f));
     }

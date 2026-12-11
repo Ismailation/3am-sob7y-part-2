@@ -112,6 +112,7 @@ void main()
     lit += albedo * uSpotLightColor * spotDiff * spotIntensity * spotAtt;
 
     
+    // el fog bta3 el horror mode (uFogDensity byegy mn HorrorSettings f HorrorSystem.h)
     if (uFogDensity > 0.0001)
     {
         float camDist = length(uCameraPos - vWorldPosition);

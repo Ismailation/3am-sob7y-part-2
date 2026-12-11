@@ -105,6 +105,18 @@ SceneRuntime::SceneRuntime(const Scene& scene, const fs::path& assetRoot)
     m_stalkerAnim = loadAnim(scene.stalkerAnim);
     m_windowWatcherAnim = loadAnim(scene.windowWatcherAnim);
     m_cutawayMonsterAnim = loadAnim(scene.cutawayMonsterAnim);
+
+    // ta7meel ay extraMonsters zawedthom f Scene.cpp
+    for (const ExtraMonster& em : scene.extraMonsters)
+    {
+        if (em.modelFile.empty())
+            continue;
+        LoadedExtraMonster loaded;
+        loaded.info = em;
+        loaded.model = loadHorrorModel(em.modelFile, em.name.c_str());
+        loaded.anim = loadAnim(em.animFile);
+        m_extraMonsters.push_back(std::move(loaded));
+    }
 }
 
 void SceneRuntime::drawLeftWallWithWindow(Shader& shader,
@@ -174,32 +186,31 @@ void SceneRuntime::drawLeftWallWithWindow(Shader& shader,
     drawLeftPanel(m_frameMesh, frameX, z0, z1,
                   (y0 + y1) * 0.5f - mullion * 0.5f, (y0 + y1) * 0.5f + mullion * 0.5f, woodTint);
 
-    // Window Watcher standing right outside the glass during Horror Mode (animated with Old Man Idle, facing into room).
+    // el wa7sh elly barra el shebak (byban f el horror mode tol ma enta b3eed 3n el shebak)
     if (horror.active && horror.watcherVisible && m_windowWatcherModel)
     {
-        const float watcherX = wallX - 0.72f + 0.34f * horror.watcherCreep;
-        const float watcherY = 0.25f;
-        const float watcherZ = m_scene.window.centerZ + 0.08f * std::sin(horror.time * 0.65f);
+        float watcherX = wallX - 0.72f + 0.34f * horror.watcherCreep;
+        float watcherY = 0.25f;
+        float watcherZ = m_scene.window.centerZ + 0.08f * std::sin(horror.time * 0.65f);
 
-        const bool watcherAnimated = m_windowWatcherAnim && m_windowWatcherAnim->valid();
-        const float watcherYaw = watcherAnimated
-                                     ? glm::degrees(std::atan2(-watcherX, -watcherZ))
-                                     : glm::degrees(std::atan2(watcherZ, -watcherX));
-        const glm::mat4 watcherMat = makeGroundedMonsterMatrix(
+        bool hasAnim = m_windowWatcherAnim && m_windowWatcherAnim->valid();
+        float watcherYaw = hasAnim
+                               ? glm::degrees(std::atan2(-watcherX, -watcherZ))
+                               : glm::degrees(std::atan2(watcherZ, -watcherX));
+        glm::mat4 watcherMat = makeGroundedMonsterMatrix(
             *m_windowWatcherModel,
             glm::vec3(watcherX, watcherY, watcherZ),
             watcherYaw,
-            1.85f,
-            0.0f);
+            1.85f);
 
         const std::vector<glm::mat4>* bones = nullptr;
-        if (watcherAnimated)
+        if (hasAnim)
         {
             m_windowWatcherAnim->evaluate(*m_windowWatcherModel, horror.time, m_boneCache);
             bones = &m_boneCache;
         }
 
-        const glm::vec3 watcherTint = glm::vec3(1.15f, 1.15f, 1.25f) * (1.0f + 0.8f * horror.lightningFlash);
+        glm::vec3 watcherTint = glm::vec3(1.15f, 1.15f, 1.25f) * (1.0f + 0.8f * horror.lightningFlash);
         m_windowWatcherModel->draw(shader, watcherMat, watcherTint, bones);
     }
 
@@ -318,79 +329,94 @@ void SceneRuntime::draw(Shader& shader,
         m_models[i]->draw(shader, model, tint);
     }
 
-    // Teleporting Stalker inside the room during Horror Mode (animated with Old Man Idle, facing center).
+    // el Stalker elly gowa el oda (by-teleport lma t2rb meno)
     if (horror.active && m_stalkerModel)
     {
-        const float targetHeight = (m_scene.folder == "living_room") ? 2.22f : 2.02f;
+        float targetHeight = (m_scene.folder == "living_room") ? 2.22f : 2.02f;
         const std::vector<glm::mat4>* bones = nullptr;
         if (m_stalkerAnim && m_stalkerAnim->valid())
         {
             m_stalkerAnim->evaluate(*m_stalkerModel, horror.time, m_boneCache);
             bones = &m_boneCache;
         }
-        const glm::mat4 stalkerMat = makeGroundedMonsterMatrix(
+        glm::mat4 stalkerMat = makeGroundedMonsterMatrix(
             *m_stalkerModel,
             horror.stalkerPos,
             horror.stalkerYawDeg,
-            targetHeight,
-            0.0f);
+            targetHeight);
         m_stalkerModel->draw(shader, stalkerMat, glm::vec3(-1.0f), bones);
     }
 
-    // Hidden Cutaway Monster: invisible from inside 1st/3rd-person; crawls steadily on the roof
-    // in Side/Front views and prowls outside the back wall in Top view!
-    const bool isCutawayView = hideCeiling || hideFrontWall || hideRightWall;
+    // el wa7sh elly fo2 el sa2f / barra el 7eta (byban f Top/Front/Side views bas)
+    bool isCutawayView = hideCeiling || hideFrontWall || hideRightWall;
     if (horror.active && isCutawayView && m_cutawayMonsterModel)
     {
         glm::vec3 pos(0.0f);
         float yaw = 0.0f;
-        const bool isAnimated = m_cutawayMonsterAnim && m_cutawayMonsterAnim->valid();
+        bool hasAnim = m_cutawayMonsterAnim && m_cutawayMonsterAnim->valid();
 
         if (hideCeiling)
         {
-            // Top view: large creature prowling outside the back wall facing into the room center.
-            const float patrolX = (width * 0.24f) * std::sin(horror.time * 0.65f);
+            // Top view: bytemasha barra el 7eta el waraneya
+            float patrolX = (width * 0.24f) * std::sin(horror.time * 0.65f);
             pos = glm::vec3(patrolX, 0.0f, -depth * 0.5f - 1.35f);
-            const glm::vec2 toCenter(-pos.x, -pos.z);
+            glm::vec2 toCenter(-pos.x, -pos.z);
             if (glm::length(toCenter) > 0.05f)
-                yaw = isAnimated ? glm::degrees(std::atan2(toCenter.x, toCenter.y))
-                                 : glm::degrees(std::atan2(-toCenter.y, toCenter.x));
+                yaw = hasAnim ? glm::degrees(std::atan2(toCenter.x, toCenter.y))
+                              : glm::degrees(std::atan2(-toCenter.y, toCenter.x));
         }
         else if (hideRightWall)
         {
-            // Side view: fast menacing crawl back and forth along Z across the center of the roof.
-            const float speed = (m_scene.folder == "living_room") ? 0.95f : 0.65f;
-            const float phase = horror.time * speed;
-            const float zSpan = depth * 0.30f;
-            pos = glm::vec3(0.0f, height + 0.02f, zSpan * std::sin(phase));
-            const float velZ = std::cos(phase);
-            yaw = (velZ >= 0.0f) ? 0.0f : 180.0f; // +Z or -Z (Mixamo animated forward)
+            // Side view: byz7af raye7 gay fo2 el sa2f 3la el Z
+            float speed = (m_scene.folder == "living_room") ? 0.95f : 0.65f;
+            float phase = horror.time * speed;
+            pos = glm::vec3(0.0f, height + 0.02f, (depth * 0.30f) * std::sin(phase));
+            yaw = (std::cos(phase) >= 0.0f) ? 0.0f : 180.0f;
         }
         else
         {
-            // Front view: fast menacing crawl back and forth along X across the center of the roof.
-            const float speed = (m_scene.folder == "living_room") ? 0.95f : 0.65f;
-            const float phase = horror.time * speed;
-            const float xSpan = width * 0.30f;
-            pos = glm::vec3(xSpan * std::sin(phase), height + 0.02f, 0.0f);
-            const float velX = std::cos(phase);
-            yaw = (velX >= 0.0f) ? 90.0f : -90.0f; // +X or -X (Mixamo animated forward)
+            // Front view: byz7af raye7 gay fo2 el sa2f 3la el X
+            float speed = (m_scene.folder == "living_room") ? 0.95f : 0.65f;
+            float phase = horror.time * speed;
+            pos = glm::vec3((width * 0.30f) * std::sin(phase), height + 0.02f, 0.0f);
+            yaw = (std::cos(phase) >= 0.0f) ? 90.0f : -90.0f;
         }
 
         const std::vector<glm::mat4>* bones = nullptr;
-        if (isAnimated)
+        if (hasAnim)
         {
-            const float animSpeed = (m_scene.folder == "living_room") ? 1.45f : 1.35f;
+            // 3adel animSpeed hena law 3ayez tbatta2 aw tsarra3 el za7f
+            float animSpeed = (m_scene.folder == "living_room") ? 1.45f : 1.35f;
             m_cutawayMonsterAnim->evaluate(*m_cutawayMonsterModel, horror.time * animSpeed, m_boneCache);
             bones = &m_boneCache;
         }
 
-        const glm::mat4 cutawayMat = makeGroundedMonsterMatrix(
+        glm::mat4 cutawayMat = makeGroundedMonsterMatrix(
             *m_cutawayMonsterModel,
             pos,
             yaw,
-            5.00f,
-            0.0f);
+            5.00f);
         m_cutawayMonsterModel->draw(shader, cutawayMat, glm::vec3(1.15f, 0.95f, 0.95f), bones);
+    }
+
+    // rasm ay extraMonsters zawedthom f Scene.cpp
+    for (const LoadedExtraMonster& em : m_extraMonsters)
+    {
+        if (!em.model)
+            continue;
+        if (em.info.onlyInHorror && !horror.active)
+            continue;
+        if (em.info.onlyInCutaway && !isCutawayView)
+            continue;
+
+        const std::vector<glm::mat4>* bones = nullptr;
+        if (em.anim && em.anim->valid())
+        {
+            em.anim->evaluate(*em.model, horror.time * em.info.animSpeed, m_boneCache);
+            bones = &m_boneCache;
+        }
+
+        glm::mat4 mat = makeGroundedMonsterMatrix(*em.model, em.info.position, em.info.yawDeg, em.info.height);
+        em.model->draw(shader, mat, glm::vec3(-1.0f), bones);
     }
 }

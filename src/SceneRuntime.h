@@ -51,6 +51,13 @@ private:
     Mesh m_glassMesh;
     Mesh m_nightBackdropMesh;
 
+    struct LoadedExtraMonster
+    {
+        ExtraMonster info;
+        std::unique_ptr<Model> model;
+        std::unique_ptr<SkeletalAnimator> anim;
+    };
+
     std::vector<std::unique_ptr<Model>> m_models;
     std::unique_ptr<Model> m_stalkerModel;
     std::unique_ptr<Model> m_windowWatcherModel;
@@ -58,5 +65,6 @@ private:
     std::unique_ptr<SkeletalAnimator> m_stalkerAnim;
     std::unique_ptr<SkeletalAnimator> m_windowWatcherAnim;
     std::unique_ptr<SkeletalAnimator> m_cutawayMonsterAnim;
+    std::vector<LoadedExtraMonster> m_extraMonsters;
     mutable std::vector<glm::mat4> m_boneCache;
 };

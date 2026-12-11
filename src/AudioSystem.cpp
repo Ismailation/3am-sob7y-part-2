@@ -1,202 +1,193 @@
 #include "AudioSystem.h"
 
-#include <algorithm>
-#include <array>
 #include <filesystem>
 #include <iostream>
 #include <unordered_map>
+#include <utility>
+#include <vector>
 
 #define MINIAUDIO_IMPLEMENTATION
 #include <miniaudio/miniaudio.h>
 
 namespace fs = std::filesystem;
 
-struct AudioSystem::Impl
+namespace
 {
-    static constexpr std::size_t MAX_ACTIVE_ONESHOTS = 12;
+// =========================================================================
+// LIST EL ASWAT (law 3ayez tzawed sot gdeed):
+// 1) 7ot el file (.mp3 aw .wav) f folder: assets/audio/
+// 2) zawed satr hena: {"esm_el_sot", "esm_el_file.mp3"},
+// 3) nadelo f main.cpp b: audio.play("esm_el_sot", 0.8f, 1.0f);
+// =========================================================================
+const std::vector<std::pair<std::string, std::string>> AUDIO_CLIPS = {
+    {"footstep",     "wood_footstep.mp3"},
+    {"light_switch", "Ligh_switch.mp3"},
+    {"teleport",     "teleport.mp3"},
+    {"glass_wipe",   "glass_whipe.mp3"},
+    {"rain",         "gentle-rain.mp3"},
+    {"heartbeat",    "heartbeat.mp3"},
 
-    ma_engine engine{};
-    bool engineReady = false;
-
-    std::unordered_map<std::string, std::string> clipPaths;
-
-    std::array<ma_sound, MAX_ACTIVE_ONESHOTS> oneshots{};
-    std::array<bool, MAX_ACTIVE_ONESHOTS> oneshotInited{};
-    std::size_t nextSlot = 0;
-
-    ma_sound rainLoop{};
-    bool rainReady = false;
-
-    ma_sound heartbeatLoop{};
-    bool heartbeatReady = false;
-
-    ~Impl()
-    {
-        if (rainReady)
-            ma_sound_uninit(&rainLoop);
-        if (heartbeatReady)
-            ma_sound_uninit(&heartbeatLoop);
-
-        for (std::size_t i = 0; i < MAX_ACTIVE_ONESHOTS; ++i)
-        {
-            if (oneshotInited[i])
-                ma_sound_uninit(&oneshots[i]);
-        }
-
-        if (engineReady)
-            ma_engine_uninit(&engine);
-    }
-
-    void playFile(const std::string& key, float volume, float pitch)
-    {
-        if (!engineReady)
-            return;
-
-        const auto it = clipPaths.find(key);
-        if (it == clipPaths.end())
-            return;
-
-        const std::size_t slot = nextSlot;
-        nextSlot = (nextSlot + 1) % MAX_ACTIVE_ONESHOTS;
-
-        if (oneshotInited[slot])
-        {
-            ma_sound_uninit(&oneshots[slot]);
-            oneshotInited[slot] = false;
-        }
-
-        const ma_uint32 flags = MA_SOUND_FLAG_DECODE | MA_SOUND_FLAG_NO_SPATIALIZATION;
-        if (ma_sound_init_from_file(&engine, it->second.c_str(), flags, nullptr, nullptr, &oneshots[slot]) == MA_SUCCESS)
-        {
-            oneshotInited[slot] = true;
-            ma_sound_set_volume(&oneshots[slot], volume);
-            ma_sound_set_pitch(&oneshots[slot], pitch);
-            ma_sound_start(&oneshots[slot]);
-        }
-    }
+    // --- misal law 3ayez tzawed sot gdeed (sheel el comment 3shan tshaghalo) ---
+    // {"interact",  "interact.mp3"},
+    // {"wall_bump", "wall_bump.mp3"},
 };
 
-AudioSystem::AudioSystem() = default;
-AudioSystem::~AudioSystem() = default;
+const int MAX_SOUNDS = 12;
+
+ma_engine g_engine{};
+bool g_ready = false;
+
+std::unordered_map<std::string, std::string> g_clipPaths;
+
+ma_sound g_oneshots[MAX_SOUNDS]{};
+bool g_oneshotUsed[MAX_SOUNDS] = {};
+int g_nextSlot = 0;
+
+// el aswat elly bt-loop f el horror mode
+ma_sound g_rain{};
+bool g_rainReady = false;
+
+ma_sound g_heartbeat{};
+bool g_heartbeatReady = false;
+} // namespace
+
+AudioSystem::~AudioSystem()
+{
+    if (g_rainReady)
+        ma_sound_uninit(&g_rain);
+    if (g_heartbeatReady)
+        ma_sound_uninit(&g_heartbeat);
+
+    for (int i = 0; i < MAX_SOUNDS; i++)
+    {
+        if (g_oneshotUsed[i])
+            ma_sound_uninit(&g_oneshots[i]);
+    }
+
+    if (g_ready)
+        ma_engine_uninit(&g_engine);
+
+    g_rainReady = false;
+    g_heartbeatReady = false;
+    g_ready = false;
+}
 
 bool AudioSystem::init(const fs::path& assetRoot)
 {
-    m_impl = std::make_unique<Impl>();
-
-    if (ma_engine_init(nullptr, &m_impl->engine) != MA_SUCCESS)
+    if (ma_engine_init(nullptr, &g_engine) != MA_SUCCESS)
     {
-        std::cerr << "[Audio] Failed to initialize miniaudio engine (running silent).\n";
+        std::cerr << "[Audio] Failed to start audio engine.\n";
         return false;
     }
-    m_impl->engineReady = true;
+    g_ready = true;
 
-    const fs::path audioDir = assetRoot / "audio";
-    auto registerClip = [&](const std::string& key, const std::string& filename)
+    // bndawar 3la kol el files elly f AUDIO_CLIPS gowa assets/audio
+    fs::path audioDir = assetRoot / "audio";
+    for (const auto& entry : AUDIO_CLIPS)
     {
-        const fs::path full = audioDir / filename;
+        fs::path full = audioDir / entry.second;
         if (fs::exists(full))
         {
-            m_impl->clipPaths[key] = full.string();
-            std::cout << "  [Audio] Loaded " << filename << "\n";
+            g_clipPaths[entry.first] = full.string();
+            std::cout << "  [Audio] Loaded " << entry.second << "\n";
         }
         else
         {
-            std::cerr << "  [Audio] Missing optional clip: " << full.string() << "\n";
-        }
-    };
-
-    registerClip("footstep", "wood_footstep.mp3");
-    registerClip("light_switch", "Ligh_switch.mp3");
-    registerClip("teleport", "teleport.mp3");
-    registerClip("glass_wipe", "glass_whipe.mp3");
-    registerClip("rain", "gentle-rain.mp3");
-    registerClip("heartbeat", "heartbeat.mp3");
-
-    const ma_uint32 loopFlags = MA_SOUND_FLAG_DECODE | MA_SOUND_FLAG_NO_SPATIALIZATION;
-
-    if (auto it = m_impl->clipPaths.find("rain"); it != m_impl->clipPaths.end())
-    {
-        if (ma_sound_init_from_file(&m_impl->engine, it->second.c_str(), loopFlags, nullptr, nullptr, &m_impl->rainLoop) == MA_SUCCESS)
-        {
-            m_impl->rainReady = true;
-            ma_sound_set_looping(&m_impl->rainLoop, MA_TRUE);
-            ma_sound_set_volume(&m_impl->rainLoop, 0.0f);
+            std::cerr << "  [Audio] Missing clip: " << full.string() << "\n";
         }
     }
 
-    if (auto it = m_impl->clipPaths.find("heartbeat"); it != m_impl->clipPaths.end())
+    ma_uint32 loopFlags = MA_SOUND_FLAG_DECODE | MA_SOUND_FLAG_NO_SPATIALIZATION;
+
+    // tahdeer sot el matar (loop)
+    if (g_clipPaths.count("rain"))
     {
-        if (ma_sound_init_from_file(&m_impl->engine, it->second.c_str(), loopFlags, nullptr, nullptr, &m_impl->heartbeatLoop) == MA_SUCCESS)
+        if (ma_sound_init_from_file(&g_engine, g_clipPaths["rain"].c_str(), loopFlags, nullptr, nullptr, &g_rain) == MA_SUCCESS)
         {
-            m_impl->heartbeatReady = true;
-            ma_sound_set_looping(&m_impl->heartbeatLoop, MA_TRUE);
-            ma_sound_set_volume(&m_impl->heartbeatLoop, 0.0f);
+            g_rainReady = true;
+            ma_sound_set_looping(&g_rain, MA_TRUE);
+            ma_sound_set_volume(&g_rain, 0.0f);
+        }
+    }
+
+    // tahdeer sot d2at el 2alb (loop)
+    if (g_clipPaths.count("heartbeat"))
+    {
+        if (ma_sound_init_from_file(&g_engine, g_clipPaths["heartbeat"].c_str(), loopFlags, nullptr, nullptr, &g_heartbeat) == MA_SUCCESS)
+        {
+            g_heartbeatReady = true;
+            ma_sound_set_looping(&g_heartbeat, MA_TRUE);
+            ma_sound_set_volume(&g_heartbeat, 0.0f);
         }
     }
 
     return true;
 }
 
-void AudioSystem::playFootstep(float pitchJitter)
+void AudioSystem::play(const std::string& name, float volume, float pitch)
 {
-    if (m_impl)
-        m_impl->playFile("footstep", 0.55f, pitchJitter);
-}
-
-void AudioSystem::playLightSwitch(float pitch, float volume)
-{
-    if (m_impl)
-        m_impl->playFile("light_switch", volume, pitch);
-}
-
-void AudioSystem::playTeleport(float pitch, float volume)
-{
-    if (m_impl)
-        m_impl->playFile("teleport", volume, pitch);
-}
-
-void AudioSystem::playGlassWipe(float pitch, float volume)
-{
-    if (m_impl)
-        m_impl->playFile("glass_wipe", volume, pitch);
-}
-
-void AudioSystem::updateHorrorAudio(bool active, float blend, float dread, bool nearWindow)
-{
-    if (!m_impl || !m_impl->engineReady)
+    if (!g_ready)
         return;
 
-    if (m_impl->rainReady)
+    auto it = g_clipPaths.find(name);
+    if (it == g_clipPaths.end())
+        return;
+
+    int slot = g_nextSlot;
+    g_nextSlot = (g_nextSlot + 1) % MAX_SOUNDS;
+
+    if (g_oneshotUsed[slot])
+    {
+        ma_sound_uninit(&g_oneshots[slot]);
+        g_oneshotUsed[slot] = false;
+    }
+
+    ma_uint32 flags = MA_SOUND_FLAG_DECODE | MA_SOUND_FLAG_NO_SPATIALIZATION;
+    if (ma_sound_init_from_file(&g_engine, it->second.c_str(), flags, nullptr, nullptr, &g_oneshots[slot]) == MA_SUCCESS)
+    {
+        g_oneshotUsed[slot] = true;
+        ma_sound_set_volume(&g_oneshots[slot], volume);
+        ma_sound_set_pitch(&g_oneshots[slot], pitch);
+        ma_sound_start(&g_oneshots[slot]);
+    }
+}
+
+void AudioSystem::updateHorrorAudio(bool active, float blend, bool nearWindow)
+{
+    if (!g_ready)
+        return;
+
+    // sot el matar by3la shwaya lma t2rb mn el shebak
+    if (g_rainReady)
     {
         if (active && blend > 0.01f)
         {
-            if (!ma_sound_is_playing(&m_impl->rainLoop))
-                ma_sound_start(&m_impl->rainLoop);
-            const float targetVol = (nearWindow ? 0.58f : 0.36f) * blend;
-            ma_sound_set_volume(&m_impl->rainLoop, targetVol);
+            if (!ma_sound_is_playing(&g_rain))
+                ma_sound_start(&g_rain);
+            float vol = (nearWindow ? 0.58f : 0.36f) * blend;
+            ma_sound_set_volume(&g_rain, vol);
         }
-        else if (ma_sound_is_playing(&m_impl->rainLoop))
+        else if (ma_sound_is_playing(&g_rain))
         {
-            ma_sound_stop(&m_impl->rainLoop);
-            ma_sound_seek_to_pcm_frame(&m_impl->rainLoop, 0);
+            ma_sound_stop(&g_rain);
+            ma_sound_seek_to_pcm_frame(&g_rain, 0);
         }
     }
 
-    if (m_impl->heartbeatReady)
+    // d2at el 2alb sha8ala tool el horror mode
+    if (g_heartbeatReady)
     {
         if (active && blend > 0.01f)
         {
-            if (!ma_sound_is_playing(&m_impl->heartbeatLoop))
-                ma_sound_start(&m_impl->heartbeatLoop);
-
-            /*nabdat el alb do not change*/
-            ma_sound_set_volume(&m_impl->heartbeatLoop, 0.58f * blend);
-            ma_sound_set_pitch(&m_impl->heartbeatLoop, 1.0f);
+            if (!ma_sound_is_playing(&g_heartbeat))
+                ma_sound_start(&g_heartbeat);
+            ma_sound_set_volume(&g_heartbeat, 0.58f * blend);
+            ma_sound_set_pitch(&g_heartbeat, 1.0f);
         }
-        else if (ma_sound_is_playing(&m_impl->heartbeatLoop))
+        else if (ma_sound_is_playing(&g_heartbeat))
         {
-            ma_sound_stop(&m_impl->heartbeatLoop);
-            ma_sound_seek_to_pcm_frame(&m_impl->heartbeatLoop, 0);
+            ma_sound_stop(&g_heartbeat);
+            ma_sound_seek_to_pcm_frame(&g_heartbeat, 0);
         }
     }
 }
@@ -204,7 +195,7 @@ void AudioSystem::updateHorrorAudio(bool active, float blend, float dread, bool 
 void AudioSystem::toggleMute()
 {
     m_muted = !m_muted;
-    if (m_impl && m_impl->engineReady)
-        ma_engine_set_volume(&m_impl->engine, m_muted ? 0.0f : 1.0f);
+    if (g_ready)
+        ma_engine_set_volume(&g_engine, m_muted ? 0.0f : 1.0f);
     std::cout << "[Audio] " << (m_muted ? "MUTED" : "UNMUTED") << "\n";
 }
